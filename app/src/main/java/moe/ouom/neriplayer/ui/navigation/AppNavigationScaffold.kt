@@ -228,6 +228,44 @@ internal fun resolveCompactMiniPlayerBottomPadding(
 internal fun compactDockReservedWidth(progress: Float): Dp =
     (CompactDockButtonSize + CompactDockButtonGap) * progress.coerceIn(0f, 1f)
 
+/**
+ * 迷你播放条槽位底边距屏幕底部的距离（屏幕坐标）。
+ *
+ * 两种底栏布局分支把这段距离拆在不同地方：高级模糊开启时内容延伸到底栏
+ * 后面，整段记在 miniPlayerBottomPadding；关闭时内容区被底栏高度垫起，
+ * 整段记在 navContentBottomPadding、miniPlayerBottomPadding 为 0。
+ * 播放条浮层必须按两者之和定位，否则关闭模糊（恢复默认背景就会关掉选图时
+ * 自动开启的高级模糊）后收紧态的下移量会被内容区垫高吃掉：导航栏收成
+ * 右侧一颗圆钮、播放条却停在原地只收窄宽度，两者上下错开。
+ */
+internal fun resolveMiniPlayerScreenBottomPadding(
+    navContentBottomPadding: Dp,
+    miniPlayerBottomPadding: Dp
+): Dp = navContentBottomPadding + miniPlayerBottomPadding
+
+/**
+ * 迷你播放条槽位底边随收紧进度的位置（屏幕坐标）。
+ *
+ * 展开态停在导航栏上方；收紧态下移到与右侧圆钮同一行。收紧位置不能比
+ * 展开态还高（那会让播放栏往上跳），所以取两者的较小值再插值。
+ */
+internal fun resolveMiniPlayerDockBottomPadding(
+    expandedBottomPadding: Dp,
+    navigationBarInset: Dp,
+    cleanStyle: Boolean,
+    navProgress: Float
+): Dp {
+    val compactBottomPadding = minOf(
+        resolveCompactMiniPlayerBottomPadding(
+            navigationBarInset = navigationBarInset,
+            cleanStyle = cleanStyle
+        ),
+        expandedBottomPadding
+    )
+    return expandedBottomPadding +
+        (compactBottomPadding - expandedBottomPadding) * navProgress.coerceIn(0f, 1f)
+}
+
 @Composable
 internal fun AppNavigationScaffold(
     bottomBar: AppBottomBarPresentation,
@@ -244,9 +282,15 @@ internal fun AppNavigationScaffold(
     val yieldsToIme = cleanFloatingChromeYieldsToIme()
     val miniPlayerReservesSpace = shouldReserveMiniPlayerSpace(miniPlayer.hasSong, yieldsToIme)
     // 底部两栏形态：由垂直手势驱动，和列表滚到哪无关。
-    // 上滑一次收紧并保持、下滑一次恢复并保持；只有手势能改这个目标值，
+    // 上滑一次收紧并保持、下滑一次恢复并保持，和列表滚到哪无关，
     // 所以内容很短、滚不动的页面和 NavHost 里的子页面行为完全一致。
     var dockCompactTarget by remember { mutableStateOf(false) }
+    // 背景图或高级模糊一变（选图会自动开模糊，恢复默认背景会清图并关模糊），
+    // 底栏布局分支随之切换；此时把收紧态复位成展开，用户在设置里改完背景
+    // 能直接看到完整的默认底栏和全宽播放条，而不是只剩一颗当前标签圆钮。
+    LaunchedEffect(bottomBar.backgroundImageUri, baseBlurRequested) {
+        dockCompactTarget = false
+    }
     val bottomDockProgress by animateFloatAsState(
         targetValue = bottomDockTargetProgress(dockCompactTarget),
         animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
@@ -539,7 +583,6 @@ private fun AppManagedProcessingLayer(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(bottom = layoutInsets.navContentBottomPadding)
             .clipToBounds()
             .managedProcessingRevealGesture(
                 collapsed = presentation.revealGestureEnabled,
@@ -548,22 +591,33 @@ private fun AppManagedProcessingLayer(
                 onExpand = owner::expand
             )
     ) {
-        AppManagedProcessingBanner(presentation, owner::collapse)
-        Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
+        // 内容区按布局分支垫高/裁剪（无模糊时停在底栏上方，有模糊时延伸到
+        // 底栏后面供取样）；迷你播放条不放在这个垫高容器里，改按屏幕坐标
+        // 定位，收紧时才能下移到底栏那一行与圆钮并排，两种分支一致。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = layoutInsets.navContentBottomPadding)
+                .clipToBounds()
+        ) {
             // 页面和拖拽歌曲一起进入底栏模糊取样，播放器自身保持在取样层外
             AppDragOverlayHost(modifier = Modifier.fillMaxSize().then(contentCaptureModifier)) {
                 content(layoutInsets)
             }
-            AppMiniPlayerOverlay(
-                miniPlayer = miniPlayer,
-                showNowPlaying = showNowPlaying,
-                offlineMode = offlineMode,
-                bottomPadding = layoutInsets.miniPlayerBottomPadding,
-                onExpandNowPlaying = onExpandNowPlaying,
-                onOpenCurrentPlaybackSource = onOpenCurrentPlaybackSource,
-                onBoundsChanged = onMiniPlayerBoundsChanged
-            )
         }
+        AppManagedProcessingBanner(presentation, owner::collapse)
+        AppMiniPlayerOverlay(
+            miniPlayer = miniPlayer,
+            showNowPlaying = showNowPlaying,
+            offlineMode = offlineMode,
+            bottomPadding = resolveMiniPlayerScreenBottomPadding(
+                navContentBottomPadding = layoutInsets.navContentBottomPadding,
+                miniPlayerBottomPadding = layoutInsets.miniPlayerBottomPadding
+            ),
+            onExpandNowPlaying = onExpandNowPlaying,
+            onOpenCurrentPlaybackSource = onOpenCurrentPlaybackSource,
+            onBoundsChanged = onMiniPlayerBoundsChanged
+        )
     }
 }
 
@@ -692,18 +746,16 @@ private fun AppMiniPlayerOverlay(
     } else {
         0.dp
     }
+    // bottomPadding 是屏幕坐标（已包含内容区垫高，见
+    // resolveMiniPlayerScreenBottomPadding），展开/收紧位置都在同一坐标系里算，
+    // 高级模糊开或关结果一致。
     val expandedBottomPadding = bottomPadding + miniPlayerBottomGap
-    // 收紧后播放栏的槽位底边：和右侧那颗圆钮的底边齐平。
-    // 不能比展开态还高（那会让播放栏往上跳），所以取两者的较小值。
-    val compactBottomPadding = minOf(
-        resolveCompactMiniPlayerBottomPadding(
-            navigationBarInset = navBottomInset,
-            cleanStyle = NeriDesign.isClean
-        ),
-        expandedBottomPadding
+    val effectiveBottomPadding = resolveMiniPlayerDockBottomPadding(
+        expandedBottomPadding = expandedBottomPadding,
+        navigationBarInset = navBottomInset,
+        cleanStyle = NeriDesign.isClean,
+        navProgress = navProgress
     )
-    val effectiveBottomPadding = expandedBottomPadding +
-        (compactBottomPadding - expandedBottomPadding) * navProgress
     // 右侧给圆钮留出来的位置
     val reservedForDockButton = compactDockReservedWidth(navProgress)
 
