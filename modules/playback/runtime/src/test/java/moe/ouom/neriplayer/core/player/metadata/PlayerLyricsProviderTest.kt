@@ -769,6 +769,46 @@ class PlayerLyricsProviderTest {
     }
 
     @Test
+    fun placeholderArtistAcceptsMediumConfidenceExactTitleLyrics() {
+        val selected = PlayerLyricsProvider.selectFirstUsableAutomaticExternalLyrics(
+            expectedDurationMs = 240_000L,
+            expectedTitle = "渡口",
+            expectedArtist = "未知歌手",
+            matches = listOf(
+                rankedCandidate(
+                    id = "duk ou",
+                    source = EditableLyricMatchSource.CLOUD_MUSIC,
+                    title = "渡口",
+                    artist = "蔡琴",
+                    durationMs = 241_000L,
+                    lyrics = "[00:01.00]让我与你握别",
+                    confidence = EditableLyricMatchConfidence.MEDIUM
+                )
+            )
+        )
+        assertEquals("让我与你握别", selected?.lyrics?.single()?.text)
+    }
+
+    @Test
+    fun loadFirstUsableContinuesPastFailingSource() = runTest {
+        val selected = PlayerLyricsProvider.loadFirstUsableAutomaticExternalLyrics(
+            request = automaticLyricRequest(),
+            expectedDurationMs = 240_000L,
+            expectedTitle = "Signal",
+            expectedArtist = "Artist One"
+        ) { source ->
+            when (source) {
+                EditableLyricMatchSource.KUGOU -> error("HTTP 500")
+                EditableLyricMatchSource.CLOUD_MUSIC -> listOf(
+                    rankedCandidate(id = "cloud", source = source, lyrics = "[00:01.00]Cloud")
+                )
+                else -> emptyList()
+            }
+        }
+        assertEquals(EditableLyricMatchSource.CLOUD_MUSIC, selected?.source)
+    }
+
+    @Test
     fun loadFirstUsableAutomaticExternalLyricsStopsAtFirstUsableSource() = runTest {
         val visitedSources = mutableListOf<EditableLyricMatchSource>()
 

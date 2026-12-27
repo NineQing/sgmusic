@@ -278,15 +278,29 @@ internal fun LocalAudioImportManager.repairQuickIdentityFromFileName(song: SongI
     val unknownAlbum = isQuickMetadataPlaceholder(song.album) || song.album == LocalSongSupport.LOCAL_ALBUM_IDENTITY
     val parsedArtist = normalizeQuickImportedMetadata(parsed.artist)
     val parsedAlbum = normalizeQuickImportedMetadata(parsed.album)
+    val repairedName = if (song.customName.isNullOrBlank()) {
+        repairedQuickTitle(song.name, fileBaseName, normalizeQuickImportedMetadata(parsed.title), displayName)
+    } else {
+        song.name
+    }
     return song.copy(
-        name = repairedQuickTitle(song.name, fileBaseName, normalizeQuickImportedMetadata(parsed.title)),
-        artist = replaceUnknown(unknownArtist, parsedArtist, song.artist),
+        name = repairedName,
+        originalName = if (song.customName.isNullOrBlank()) repairedName else song.originalName,
+        artist = if (song.customArtist.isNullOrBlank()) {
+            replaceUnknown(unknownArtist, parsedArtist, song.artist)
+        } else {
+            song.artist
+        },
         album = normalizeLocalAlbumIdentity(
             album = replaceUnknown(unknownAlbum, parsedAlbum, song.album),
             usesFallbackAlbum = unknownAlbum && parsedAlbum == null,
             stripManagedSourcePrefix = isNeteaseManagedSourceStableKey(song.sourceStableKey)
         ),
-        originalArtist = replaceUnknown(unknownArtist, parsedArtist, song.originalArtist)
+        originalArtist = if (song.customArtist.isNullOrBlank()) {
+            replaceUnknown(unknownArtist, parsedArtist, song.originalArtist)
+        } else {
+            song.originalArtist
+        }
     )
 }
 
@@ -298,9 +312,33 @@ private fun quickIdentityDisplayName(song: SongItem): String? {
     ).firstOrNull(String::isNotBlank)
 }
 
-private fun LocalAudioImportManager.repairedQuickTitle(name: String, fileBaseName: String, parsedTitle: String?): String {
-    val keepsName = !name.trim().equals(fileBaseName.trim(), ignoreCase = true) && isReadableQuickImportedTitle(name)
+private fun LocalAudioImportManager.repairedQuickTitle(
+    name: String,
+    fileBaseName: String,
+    parsedTitle: String?,
+    displayName: String
+): String {
+    val keepsName = !name.trim().equals(fileBaseName.trim(), ignoreCase = true) &&
+        isReadableQuickImportedTitle(name) &&
+        !isReplaceableGarbageTitle(name, parsedTitle, displayName)
     return if (keepsName) name else parsedTitle ?: name
+}
+
+/**
+ * 异型格式（DTS/DFF/APE/WAV）标签常是 "song 2 dts"、拼音 "Du Kou" 这类占位垃圾，
+ * 可读但不是真歌名；文件名能解析出中文歌名时应让文件名赢。
+ */
+internal fun isReplaceableGarbageTitle(title: String?, parsedTitle: String?, displayName: String): Boolean {
+    val trimmed = title?.trim().orEmpty()
+    if (trimmed.isBlank() || parsedTitle.isNullOrBlank()) return false
+    if (Regex("(?i)^(song|track|audio|unknown)\\s*\\d*\\s*(dts|dff|dsf|ape|wav|flac|mp3)?$").matches(trimmed)) {
+        return true
+    }
+    val extension = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+    val exotic = extension in setOf("dts", "dff", "dsf", "ape", "wav")
+    val parsedHasCjk = parsedTitle.any { it in '\u4e00'..'\u9fff' }
+    val titleIsAsciiWords = trimmed.all { it.isLetter() && it.code < 128 || it.isWhitespace() }
+    return exotic && parsedHasCjk && titleIsAsciiWords
 }
 
 private fun <T> replaceUnknown(unknown: Boolean, parsed: T?, current: T): T = if (unknown) parsed ?: current else current
@@ -339,7 +377,9 @@ internal fun LocalAudioImportManager.parseFileNameMetadata(displayName: String):
         .trim()
         .takeIf { it.isNotEmpty() }
         ?: return null
-    return parseWithDownloadFileNameTemplates(baseName) ?: parseCommonManagedDownloadFileName(baseName)
+    return parseWithDownloadFileNameTemplates(baseName)
+        ?: parseCommonManagedDownloadFileName(baseName)
+        ?: parseGenericArtistTitleFileName(baseName)
 }
 
 private fun parseWithDownloadFileNameTemplates(baseName: String): ParsedManagedDownloadFileName? {
@@ -352,6 +392,43 @@ private fun parseWithDownloadFileNameTemplates(baseName: String): ParsedManagedD
 
 private fun hasParsedIdentity(parsed: ParsedManagedDownloadFileName): Boolean {
     return listOf(parsed.title, parsed.artist, parsed.album).any { !it.isNullOrBlank() }
+}
+
+/**
+ * 普通本地文件常见的「歌手-歌名」两段式与音轨号前缀兜底。
+ * 仅当含 CJK 时启用，避免把西式 "Title - Artist" 反转；
+ * 下载模板与 managed 三段式优先，不受影响。
+ */
+internal fun parseGenericArtistTitleFileName(baseName: String): ParsedManagedDownloadFileName? {
+    fun stripHashSuffix(value: String): String =
+        value.replace(Regex("_[0-9a-fA-F]{4,}$")) { match ->
+            val suffix = match.value.drop(1)
+            if (suffix.any { it.isDigit() } && suffix.any { it.isLetter() }) "" else match.value
+        }.trim()
+    fun hasCjk(value: String): Boolean = value.any { it in '\u4e00'..'\u9fff' }
+
+    val trackStripped = baseName.replace(Regex("^\\d{1,3}\\s*[-._]\\s*"), "").trim()
+    val hadTrackPrefix = trackStripped != baseName.trim()
+    val candidate = if (hadTrackPrefix) trackStripped else baseName.trim()
+    val parts = candidate.split(Regex("\\s*[-\u2013\u2014\uff0d]\\s*"), limit = 2)
+        .map(String::trim)
+    if (parts.size == 2 && parts.none(String::isBlank)) {
+        val (artist, rawTitle) = parts
+        val title = stripHashSuffix(rawTitle)
+        if (title.isNotBlank() && artist.any { !it.isDigit() } &&
+            (hasCjk(artist) || hasCjk(title))
+        ) {
+            return ParsedManagedDownloadFileName(title = title, artist = artist)
+        }
+        return null
+    }
+    if (hadTrackPrefix) {
+        val title = stripHashSuffix(candidate)
+        if (title.isNotBlank() && hasCjk(title)) {
+            return ParsedManagedDownloadFileName(title = title)
+        }
+    }
+    return null
 }
 
 internal fun LocalAudioImportManager.parseCommonManagedDownloadFileName(
@@ -404,7 +481,8 @@ internal fun LocalAudioImportManager.resolveParsedTitleFallback(
     currentTitle: String?,
     fallbackTitle: String,
     fileTitle: String,
-    parsed: ParsedManagedDownloadFileName?
+    parsed: ParsedManagedDownloadFileName?,
+    displayName: String = fileTitle
 ): String? {
     val parsedTitle = parsed?.title?.takeIf(::isReadableScannedTitle) ?: return null
     val normalizedCurrentTitle = normalizeParsedMetadataValue(currentTitle)
@@ -412,7 +490,10 @@ internal fun LocalAudioImportManager.resolveParsedTitleFallback(
         return parsedTitle
     }
     val replaceableTitles = replaceableParsedTitles(listOf(fileTitle, fallbackTitle) + joinedParsedTitles(parsed))
-    return parsedTitle.takeIf { normalizedCurrentTitle in replaceableTitles }
+    return parsedTitle.takeIf {
+        normalizedCurrentTitle in replaceableTitles ||
+            isReplaceableGarbageTitle(currentTitle, parsedTitle, displayName)
+    }
 }
 
 private fun joinedParsedTitles(parsed: ParsedManagedDownloadFileName): List<String> {

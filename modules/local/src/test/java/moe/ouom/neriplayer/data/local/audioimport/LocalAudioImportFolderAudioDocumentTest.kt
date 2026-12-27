@@ -19,6 +19,9 @@ class LocalAudioImportFolderAudioDocumentTest {
     fun `generic mime types fall back to the file extension`() {
         assertTrue(isAudio(child(mimeType = "application/octet-stream", displayName = "Night Drive.FLAC")))
         assertTrue(isAudio(child(mimeType = "", displayName = "track.opus")))
+        assertTrue(isAudio(child(mimeType = "application/octet-stream", displayName = "张学友-吻别.DTS")))
+        assertTrue(isAudio(child(mimeType = "application/octet-stream", displayName = "08 - 渡口_342b2.dff")))
+        assertTrue(isAudio(child(mimeType = "application/octet-stream", displayName = "track.dsf")))
 
         assertFalse(isAudio(child(mimeType = "application/octet-stream", displayName = "notes.txt")))
         assertFalse(isAudio(child(mimeType = "application/octet-stream", displayName = "README")))

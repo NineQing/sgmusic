@@ -268,7 +268,7 @@ fun scoreLyricMatchKeyword(keyword: String, candidate: EditableLyricMatchCandida
     return (48 - fuzzyScore / 2).coerceIn(12, 48)
 }
 
-internal fun hasPlaceholderLyricMetadata(value: String): Boolean {
+fun hasPlaceholderLyricMetadata(value: String): Boolean {
     return normalizeLyricMatchText(value) in setOf(
         "unknown",
         "unknown artist",
