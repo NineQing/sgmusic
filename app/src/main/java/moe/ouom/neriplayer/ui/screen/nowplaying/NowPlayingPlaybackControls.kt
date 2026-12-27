@@ -39,9 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +72,8 @@ import moe.ouom.neriplayer.ui.component.sheet.bottomSheetDragBlocker
 import moe.ouom.neriplayer.ui.haptic.HapticFeedbackEffect
 import moe.ouom.neriplayer.ui.haptic.performHapticFeedback
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import moe.ouom.neriplayer.ui.theme.NeriDesign
 import moe.ouom.neriplayer.ui.theme.neriRoundedShape
 import kotlin.time.Duration.Companion.milliseconds
@@ -770,19 +770,31 @@ internal fun shouldShowBufferingTimeout(
     timeoutMillis: Long = NOW_PLAYING_BUFFERING_TIMEOUT_MS
 ): Boolean = isPlaybackWaiting && elapsedMillis >= timeoutMillis
 
-/** 缓冲超时状态：短缓冲不打扰，持续卡住时给出可操作的常驻提示。 */
+/**
+ * 缓冲超时状态流：短缓冲不打扰，持续卡住超过阈值才转为 true。
+ * 逻辑抽成纯 Flow 以便单测完整覆盖分支，Compose 包装只做订阅。
+ */
+internal fun bufferingTimeoutFlow(
+    isPlaybackWaiting: Boolean,
+    timeoutMillis: Long
+): Flow<Boolean> = flow {
+    emit(false)
+    if (isPlaybackWaiting) {
+        delay(timeoutMillis.milliseconds)
+        emit(true)
+    }
+}
+
+/** 缓冲超时状态：订阅 [bufferingTimeoutFlow]，等待状态或阈值变化时重新计时。 */
 @Composable
 internal fun rememberBufferingTimeoutState(
     isPlaybackWaiting: Boolean,
-    timeoutMillis: Long = NOW_PLAYING_BUFFERING_TIMEOUT_MS
+    timeoutMillis: Long
 ): Boolean {
-    return produceState(false, isPlaybackWaiting, timeoutMillis) {
-        value = false
-        if (isPlaybackWaiting) {
-            delay(timeoutMillis.milliseconds)
-            value = true
-        }
-    }.value
+    val timeoutFlow = remember(isPlaybackWaiting, timeoutMillis) {
+        bufferingTimeoutFlow(isPlaybackWaiting, timeoutMillis)
+    }
+    return timeoutFlow.collectAsStateWithLifecycle(initialValue = false).value
 }
 
 /** 常驻缓冲超时提示：重试 / 换音质 / 换平台，触控目标不小于 48dp。 */

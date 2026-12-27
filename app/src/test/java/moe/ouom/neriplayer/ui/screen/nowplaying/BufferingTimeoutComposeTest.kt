@@ -33,8 +33,7 @@ class BufferingTimeoutComposeTest {
         var timeout by mutableStateOf(50L)
         composeRule.setContent {
             val timedOut = rememberBufferingTimeoutState(waiting, timeoutMillis = timeout)
-            val defaultTimedOut = rememberBufferingTimeoutState(false)
-            Text(if (timedOut || defaultTimedOut) "timed-out" else "waiting")
+            Text(if (timedOut) "timed-out" else "waiting")
         }
         composeRule.onNodeWithText("waiting").assertIsDisplayed()
 
