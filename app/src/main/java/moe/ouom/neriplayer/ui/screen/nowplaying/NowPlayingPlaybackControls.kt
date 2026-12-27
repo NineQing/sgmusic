@@ -39,7 +39,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -774,16 +776,13 @@ internal fun rememberBufferingTimeoutState(
     isPlaybackWaiting: Boolean,
     timeoutMillis: Long = NOW_PLAYING_BUFFERING_TIMEOUT_MS
 ): Boolean {
-    var timedOut by remember { mutableStateOf(false) }
-    LaunchedEffect(isPlaybackWaiting, timeoutMillis) {
-        if (!isPlaybackWaiting) {
-            timedOut = false
-            return@LaunchedEffect
+    return produceState(false, isPlaybackWaiting, timeoutMillis) {
+        value = false
+        if (isPlaybackWaiting) {
+            delay(timeoutMillis.milliseconds)
+            value = true
         }
-        delay(timeoutMillis.milliseconds)
-        timedOut = true
-    }
-    return timedOut
+    }.value
 }
 
 /** 常驻缓冲超时提示：重试 / 换音质 / 换平台，触控目标不小于 48dp。 */
