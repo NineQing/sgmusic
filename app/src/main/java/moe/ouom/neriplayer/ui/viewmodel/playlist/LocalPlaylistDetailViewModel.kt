@@ -55,6 +55,7 @@ import moe.ouom.neriplayer.data.local.playlist.system.LocalFilesPlaylist
 import moe.ouom.neriplayer.data.model.playlist.LocalPlaylist
 import moe.ouom.neriplayer.data.local.playlist.LocalPlaylistRepository
 import moe.ouom.neriplayer.data.model.playlist.LocalPlaylistDeleteResult
+import moe.ouom.neriplayer.data.model.playlist.LocalScannedFolderReconcileRequest
 import moe.ouom.neriplayer.data.model.playlist.LocalPlaylistSongDeleteResult
 import moe.ouom.neriplayer.data.local.playlist.runLocalPlaylistMutationSafely
 import moe.ouom.neriplayer.data.model.netease.playlist.NeteaseLikeSyncResult
@@ -77,7 +78,8 @@ data class LocalAudioImportUiResult(
     val importedCount: Int,
     val failedCount: Int,
     val addedSongs: List<SongItem> = emptyList(),
-    val createdPlaylist: LocalPlaylist? = null
+    val createdPlaylist: LocalPlaylist? = null,
+    val staleRemovedCount: Int = 0
 )
 
 data class LocalFilesDownloadedSongDeleteUiResult(
@@ -111,8 +113,24 @@ data class LocalScanPreviewState(
     val hideDuplicateMetadataSongs: Boolean = false,
     val duplicateMetadataKeys: Set<String> = emptySet(),
     val metadataPendingKeys: Set<String> = emptySet(),
-    val selectedKeys: Set<String> = emptySet()
-)
+    val selectedKeys: Set<String> = emptySet(),
+    // 文件夹扫描的对账范围: songs 是扫描全集, 导入时据此清理该文件夹的存量失效条目
+    val scannedFolderReference: String? = null,
+    val scanCompleted: Boolean = false,
+    val scanFailedCount: Int = 0
+) {
+    /** 只有完整成功的文件夹扫描才允许对账, 全盘扫描/失败/空结果一律不清理 */
+    fun reconcileRequest(): LocalScannedFolderReconcileRequest? {
+        val folderReference = scannedFolderReference?.takeIf(String::isNotBlank) ?: return null
+        if (!scanCompleted || scanFailedCount > 0 || songs.isEmpty()) return null
+        return LocalScannedFolderReconcileRequest(
+            folderReference = folderReference,
+            scannedSongs = songs,
+            completed = scanCompleted,
+            failedCount = scanFailedCount
+        )
+    }
+}
 
 internal fun scannedSongKeysAlreadyInLocalPlaylists(
     scannedSongs: List<SongItem>,
@@ -326,7 +344,10 @@ internal fun buildLocalScanPreviewState(
         hideDuplicateMetadataSongs = options.hideDuplicateMetadataSongs,
         duplicateMetadataKeys = duplicateMetadataKeys,
         metadataPendingKeys = pendingKeys,
-        selectedKeys = initialSelection.intersect(preparedSongKeys) - hiddenKeys
+        selectedKeys = initialSelection.intersect(preparedSongKeys) - hiddenKeys,
+        scannedFolderReference = options.scannedFolderReference,
+        scanCompleted = options.scanCompleted,
+        scanFailedCount = options.scanFailedCount
     )
 }
 
@@ -512,19 +533,20 @@ class LocalPlaylistDetailViewModel(application: Application) : AndroidViewModel(
     }
 
     fun scanDeviceSongs(onResult: (LocalAudioImportResult) -> Unit) {
-        startLocalAudioScan(onResult) { onProgress ->
+        startLocalAudioScan(onResult, scannedFolderReference = null) { onProgress ->
             LocalAudioImportManager.scanDeviceSongs(app, onProgress)
         }
     }
 
     fun scanFolderSongs(folderUri: Uri, onResult: (LocalAudioImportResult) -> Unit) {
-        startLocalAudioScan(onResult) { onProgress ->
+        startLocalAudioScan(onResult, scannedFolderReference = folderUri.toString()) { onProgress ->
             LocalAudioImportManager.scanFolderSongs(app, folderUri, onProgress)
         }
     }
 
     private fun startLocalAudioScan(
         onResult: (LocalAudioImportResult) -> Unit,
+        scannedFolderReference: String?,
         scanAction: suspend ((LocalAudioScanProgress) -> Unit) -> LocalAudioImportResult
     ) {
         if (_scanPreviewState.value.isScanning) {
@@ -539,7 +561,8 @@ class LocalPlaylistDetailViewModel(application: Application) : AndroidViewModel(
         _scanPreviewState.value = LocalScanPreviewState(
             visible = true,
             isScanning = true,
-            scanProgress = LocalAudioScanProgress()
+            scanProgress = LocalAudioScanProgress(),
+            scannedFolderReference = scannedFolderReference
         )
         NPLogger.d(TAG, "start scan session=$sessionId")
 
@@ -591,7 +614,10 @@ class LocalPlaylistDetailViewModel(application: Application) : AndroidViewModel(
                     // 歌词、翻译和罗马字在播放或编辑时按需读取, 不阻塞扫描结果
                     _scanPreviewState.value = preparedState.copy(
                         isScanning = false,
-                        scanProgress = completedProgress
+                        scanProgress = completedProgress,
+                        scannedFolderReference = scannedFolderReference,
+                        scanCompleted = result.completed,
+                        scanFailedCount = result.failedCount
                     )
                     if (result.metadataDeferred) {
                         scheduleScanPreviewMetadataHydration(
@@ -766,15 +792,17 @@ class LocalPlaylistDetailViewModel(application: Application) : AndroidViewModel(
         songs: List<SongItem>,
         onResult: (LocalAudioImportUiResult) -> Unit
     ) {
+        val reconcileRequest = _scanPreviewState.value.reconcileRequest()
         viewModelScope.launch {
             runLocalPlaylistMutationSafely("applyScannedSongs") {
-                repo.addScannedSongsToLocalFilesPlaylistWithResult(songs)
+                repo.addScannedSongsToLocalFilesPlaylistWithResult(songs, reconcileRequest)
             }.onSuccess { addResult ->
                 onResult(
                     LocalAudioImportUiResult(
                         importedCount = addResult.addedCount,
                         failedCount = 0,
-                        addedSongs = addResult.addedSongs
+                        addedSongs = addResult.addedSongs,
+                        staleRemovedCount = addResult.staleRemovedCount
                     )
                 )
             }.onFailure {
@@ -811,15 +839,17 @@ class LocalPlaylistDetailViewModel(application: Application) : AndroidViewModel(
         songs: List<SongItem>,
         onResult: (LocalAudioImportUiResult) -> Unit
     ) {
+        val reconcileRequest = _scanPreviewState.value.reconcileRequest()
         viewModelScope.launch {
             runLocalPlaylistMutationSafely("addScannedSongsToPlaylist") {
-                repo.addScannedSongsToPlaylistWithResult(targetPlaylistId, songs)
+                repo.addScannedSongsToPlaylistWithResult(targetPlaylistId, songs, reconcileRequest)
             }.onSuccess { addResult ->
                 onResult(
                     LocalAudioImportUiResult(
                         importedCount = addResult.addedCount,
                         failedCount = 0,
-                        addedSongs = addResult.addedSongs
+                        addedSongs = addResult.addedSongs,
+                        staleRemovedCount = addResult.staleRemovedCount
                     )
                 )
             }.onFailure {

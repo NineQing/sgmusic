@@ -269,6 +269,171 @@ object LocalSongSupport {
         }
     }
 
+    data class ScannedFolderReconcileResult(
+        val keptSongs: List<SongItem>,
+        val removedSongs: List<SongItem>
+    )
+
+    private data class ScannedFolderScope(
+        val authority: String?,
+        val documentId: String?,
+        val filePath: String?
+    )
+
+    /**
+     * 文件夹重扫对账: 只清理「引用落在被扫文件夹内、且不在本次完整扫描结果里」的存量条目
+     * (文件已删/被回收站改名/移走)。扫描未完成、有失败、结果为空或文件夹引用不可解析时
+     * 一律不删, 避免权限丢失或扫描异常把歌单清空; 在线歌曲、其它文件夹和无法证明归属的
+     * 条目 (如只有 MediaStore URI) 全部保留。勾选子集不影响对账, 这里用的是扫描全集,
+     * 所以用户没勾选但文件还在的条目不会被误删。
+     */
+    fun reconcileScannedFolderEntries(
+        existingSongs: List<SongItem>,
+        scannedSongs: List<SongItem>,
+        scannedFolderReference: String?,
+        scanCompleted: Boolean,
+        scanFailedCount: Int = 0
+    ): ScannedFolderReconcileResult {
+        val noOp = ScannedFolderReconcileResult(existingSongs, emptyList())
+        if (!scanCompleted || scanFailedCount > 0 || scannedSongs.isEmpty()) return noOp
+        val scope = scannedFolderReference
+            ?.takeIf(String::isNotBlank)
+            ?.let(::parseScannedFolderScope)
+            ?: return noOp
+        if (scope.documentId == null && scope.filePath == null) return noOp
+
+        val scannedKeys = HashSet<String>()
+        val scannedReferences = HashSet<String>()
+        scannedSongs.filterNot(::isTrashedLocalSong).forEach { scanned ->
+            scannedKeys += localDuplicateKeys(scanned)
+            listOf(scanned.localFilePath, scanned.mediaUri, scanned.explicitLocalSourceReference)
+                .forEach { reference ->
+                    normalizedLocalReference(reference)?.let(scannedReferences::add)
+                }
+        }
+        if (scannedKeys.isEmpty() && scannedReferences.isEmpty()) return noOp
+
+        val kept = ArrayList<SongItem>(existingSongs.size)
+        val removed = ArrayList<SongItem>()
+        existingSongs.forEach { existing ->
+            val stillScanned = localDuplicateKeys(existing).any(scannedKeys::contains) ||
+                listOf(existing.localFilePath, existing.mediaUri, existing.explicitLocalSourceReference)
+                    .any { reference ->
+                        normalizedLocalReference(reference)?.let(scannedReferences::contains) == true
+                    }
+            when {
+                stillScanned -> kept += existing
+                !isLocalSong(existing, null) -> kept += existing
+                belongsToScannedFolder(existing, scope) -> removed += existing
+                else -> kept += existing
+            }
+        }
+        return ScannedFolderReconcileResult(kept, removed)
+    }
+
+    private fun belongsToScannedFolder(song: SongItem, scope: ScannedFolderScope): Boolean {
+        return listOf(song.localFilePath, song.mediaUri, song.explicitLocalSourceReference)
+            .any { reference -> referenceBelongsToScannedFolder(reference, scope) }
+    }
+
+    private fun referenceBelongsToScannedFolder(
+        reference: String?,
+        scope: ScannedFolderScope
+    ): Boolean {
+        val raw = reference?.trim()?.takeIf(String::isNotBlank) ?: return false
+        val documentId = safDocumentId(raw)
+        if (documentId != null && scope.documentId != null) {
+            val authority = contentAuthority(raw)
+            if ((scope.authority == null || authority == scope.authority) &&
+                isSameOrChildDocumentId(documentId, scope.documentId)
+            ) {
+                return true
+            }
+        }
+        val filePath = when {
+            raw.startsWith("/") -> raw
+            raw.startsWith("file:", ignoreCase = true) -> fileUriPath(raw)
+            documentId != null -> documentIdToFilePath(documentId)
+            else -> null
+        } ?: return false
+        val folderPath = scope.filePath ?: return false
+        return isSameOrChildPath(filePath, folderPath)
+    }
+
+    private fun parseScannedFolderScope(reference: String): ScannedFolderScope? {
+        val raw = reference.trim().substringBefore('?').substringBefore('#')
+        return when {
+            raw.startsWith("content://", ignoreCase = true) -> {
+                val documentId = safDocumentId(raw) ?: return null
+                ScannedFolderScope(
+                    authority = contentAuthority(raw),
+                    documentId = documentId,
+                    filePath = documentIdToFilePath(documentId)
+                )
+            }
+            raw.startsWith("file:", ignoreCase = true) -> fileUriPath(raw)?.let { path ->
+                ScannedFolderScope(authority = null, documentId = null, filePath = path)
+            }
+            raw.startsWith("/") -> ScannedFolderScope(
+                authority = null,
+                documentId = null,
+                filePath = raw
+            )
+            else -> null
+        }
+    }
+
+    /** SAF tree/document URI 里的 document id, 如 primary:Music/Sub; 非 SAF 引用返回 null */
+    private fun safDocumentId(reference: String): String? {
+        if (!reference.startsWith("content://", ignoreCase = true)) return null
+        val decoded = percentDecodeReference(
+            reference.substringBefore('?').substringBefore('#')
+        )
+        val documentId = when {
+            "/document/" in decoded -> decoded.substringAfterLast("/document/")
+            "/tree/" in decoded -> decoded.substringAfter("/tree/")
+            else -> return null
+        }.trim('/')
+        return documentId.takeIf(String::isNotBlank)
+    }
+
+    private fun contentAuthority(reference: String): String? =
+        reference.substringAfter("://", missingDelimiterValue = "")
+            .substringBefore('/')
+            .takeIf(String::isNotBlank)
+
+    private fun isSameOrChildDocumentId(documentId: String, folderDocumentId: String): Boolean {
+        val folder = folderDocumentId.trim('/')
+        if (folder.isBlank()) return false
+        // 卷根如 primary: 本身就是前缀, 其下任意 document id 都属于该卷
+        return if (folder.endsWith(':')) {
+            documentId.startsWith(folder)
+        } else {
+            documentId == folder || documentId.startsWith("$folder/")
+        }
+    }
+
+    private fun isSameOrChildPath(filePath: String, folderPath: String): Boolean {
+        val folder = folderPath.trimEnd('/')
+        if (folder.isBlank()) return filePath.startsWith("/")
+        return filePath == folder || filePath.startsWith("$folder/")
+    }
+
+    /** primary:Music -> /storage/emulated/0/Music, 外置卷 XXXX-XXXX:Music -> /storage/XXXX-XXXX/Music */
+    private fun documentIdToFilePath(documentId: String): String? {
+        val separatorIndex = documentId.indexOf(':')
+        if (separatorIndex < 0) return null
+        val volume = documentId.substring(0, separatorIndex).trim()
+        val relativePath = documentId.substring(separatorIndex + 1).trim('/')
+        if (volume.isBlank()) return null
+        val volumeRoot = if (volume.equals("primary", ignoreCase = true)) {
+            "/storage/emulated/0"
+        } else {
+            "/storage/$volume"
+        }
+        return if (relativePath.isBlank()) volumeRoot else "$volumeRoot/$relativePath"
+    }
+
     private fun isLikelyLegacyLocalSong(song: SongItem, context: Context?): Boolean {
         return song.mediaUri.isNullOrBlank() &&
             song.albumId == 0L &&
