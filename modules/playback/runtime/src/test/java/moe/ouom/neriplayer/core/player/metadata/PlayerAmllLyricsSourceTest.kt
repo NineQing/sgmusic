@@ -38,6 +38,18 @@ class PlayerAmllLyricsSourceTest {
             PlayerAmllLyricsSource.preferPlatformLyrics(
                 biliCcLyricsLoaded = false,
                 preferWordTimedLyrics = false,
+                platformLyrics = listOf(line("普通行", 1000)),
+                amllLyricsEnabled = true
+            )
+        )
+    }
+
+    @Test
+    fun `amll fallback runs when platform lyrics are empty even without word timing preference`() {
+        assertFalse(
+            PlayerAmllLyricsSource.preferPlatformLyrics(
+                biliCcLyricsLoaded = false,
+                preferWordTimedLyrics = false,
                 platformLyrics = emptyList(),
                 amllLyricsEnabled = true
             )
