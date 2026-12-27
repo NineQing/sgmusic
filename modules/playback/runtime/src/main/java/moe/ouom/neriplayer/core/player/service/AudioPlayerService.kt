@@ -1,5 +1,4 @@
 package moe.ouom.neriplayer.core.player.service
-
 /*
  * NeriPlayer - A unified Android player for streaming music and videos from multiple online platforms.
  * Copyright (C) 2025-2025 NeriPlayer developers
@@ -22,7 +21,6 @@ package moe.ouom.neriplayer.core.player.service
  * File: moe.ouom.neriplayer.core.player.service/AudioPlayerService
  * Updated: 2026/3/23
  */
-
 import moe.ouom.neriplayer.data.sync.mapping.toSongItem
 import moe.ouom.neriplayer.core.player.policy.service.TaskRemovedPlaybackCallbacks
 import moe.ouom.neriplayer.core.player.policy.service.executeTaskRemovedPlaybackAction
