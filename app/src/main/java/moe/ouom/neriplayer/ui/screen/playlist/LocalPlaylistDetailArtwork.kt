@@ -97,7 +97,8 @@ internal fun LocalPlaylistSongArtwork(
         song = song,
         resolveLocalFallback = resolveLocalFallback,
         downloadPresenceVersion = downloadPresenceVersion,
-        allowEmbeddedCoverFallback = allowEmbeddedCoverFallback
+        allowEmbeddedCoverFallback = allowEmbeddedCoverFallback,
+        offlineMode = offlineMode
     )
     val context = LocalContext.current
     val artworkIdentityKey = remember(song, downloadPresenceVersion, requestedCoverUrl) {

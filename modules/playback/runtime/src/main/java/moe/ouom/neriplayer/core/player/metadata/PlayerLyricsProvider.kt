@@ -51,6 +51,8 @@ import moe.ouom.neriplayer.lyrics.parser.hasEditableLyricWordTiming
 import moe.ouom.neriplayer.platform.lyrics.matching.hasLrcTimestamp
 import moe.ouom.neriplayer.platform.lyrics.matching.isExternalLyricDurationCompatible
 import moe.ouom.neriplayer.platform.lyrics.matching.isReliableLyricMatchIdentity
+import moe.ouom.neriplayer.platform.lyrics.matching.hasPlaceholderLyricMetadata
+import moe.ouom.neriplayer.platform.lyrics.matching.scoreLyricMatchTitle
 import moe.ouom.neriplayer.platform.netease.api.client.NeteaseClient
 import moe.ouom.neriplayer.platform.bilibili.api.client.BiliClient
 import moe.ouom.neriplayer.platform.bilibili.lyrics.BiliSubtitleLyrics
@@ -604,7 +606,8 @@ object PlayerLyricsProvider {
                 "Using ${matched?.source} lyrics for '${song.name}', durationDeltaMs=${matched?.durationDeltaMs}"
             )
         }
-        externalLyricsCache.put(cacheKey, entries)
+        // 空结果不缓存：qq 500 等单源故障恢复后下次播放应能重试
+        if (entries.isNotEmpty()) externalLyricsCache.put(cacheKey, entries)
         return entries
     }
 
@@ -2004,11 +2007,20 @@ object PlayerLyricsProvider {
     ): DurationMatchedExternalLyrics? {
         for (source in automaticYouTubeExternalLyricSourceOrder) {
             if (source !in request.sources) continue
+            val matches = try {
+                sourceLoader(source)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                // 单源故障（如 qq HTTP 500）只废该源，继续试剩余源
+                NPLogger.d("NERI-PlayerManager", "外部歌词源 $source 失败，继续下一源: ${error.message}")
+                continue
+            }
             val selectedLyrics = selectFirstUsableAutomaticExternalLyrics(
                 expectedDurationMs = expectedDurationMs,
                 expectedTitle = expectedTitle,
                 expectedArtist = expectedArtist,
-                matches = sourceLoader(source)
+                matches = matches
             )
             if (selectedLyrics != null) {
                 return selectedLyrics
@@ -2094,8 +2106,13 @@ object PlayerLyricsProvider {
         ) {
             return null
         }
+        val placeholderArtist = hasPlaceholderLyricMetadata(expectedArtist)
         for (match in matches) {
-            if (match.confidence != EditableLyricMatchConfidence.HIGH) {
+            // 本地歌歌手占位（未知歌手）时结构上到不了 HIGH；
+            // 歌名精确 + 时长兼容的 MEDIUM 也接受，避免四源全查到仍被拒
+            val acceptableConfidence = match.confidence == EditableLyricMatchConfidence.HIGH ||
+                (placeholderArtist && match.confidence == EditableLyricMatchConfidence.MEDIUM)
+            if (!acceptableConfidence) {
                 continue
             }
             val candidate = match.candidate
@@ -2105,13 +2122,14 @@ object PlayerLyricsProvider {
             ) {
                 continue
             }
-            if (!isReliableLyricMatchIdentity(
-                    expectedTitle = expectedTitle,
-                    expectedArtist = expectedArtist,
-                    candidateTitle = candidate.title,
-                    candidateArtist = candidate.artist
-                )
-            ) {
+            val identityOk = isReliableLyricMatchIdentity(
+                expectedTitle = expectedTitle,
+                expectedArtist = expectedArtist,
+                candidateTitle = candidate.title,
+                candidateArtist = candidate.artist
+            ) || (placeholderArtist &&
+                scoreLyricMatchTitle(expectedTitle, candidate.title) >= 68)
+            if (!identityOk) {
                 NPLogger.d(
                     "NERI-PlayerManager",
                     "Rejected duration-compatible lyrics with mismatched identity: " +

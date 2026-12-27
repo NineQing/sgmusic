@@ -228,6 +228,10 @@ object CustomSongCoverStorage {
         }
     }
 
+    /** 在线补图落盘：与手动选图同一下载校验与内容寻址，但不写手动映射语义 */
+    suspend fun persistOnlineCover(context: Context, sourceUrl: String?): String? =
+        persistManuallySelectedRemoteCover(context, sourceUrl)
+
     suspend fun resolveLegacyOriginalCoverReference(
         context: Context,
         song: SongItem,

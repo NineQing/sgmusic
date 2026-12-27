@@ -160,6 +160,43 @@ class LocalAudioImportFileNameIdentityTest {
         assertFalse(LocalAudioImportManager.needsLocalIdentityMetadataProbe(complete.copy(localFileName = ".mp3")))
     }
 
+    @Test
+    fun `generic artist title file names are parsed for exotic formats`() {
+        assertEquals(
+            ParsedManagedDownloadFileName(title = "吻别", artist = "张学友"),
+            LocalAudioImportManager.parseFileNameMetadata("张学友-吻别.DTS")
+        )
+        assertEquals(
+            ParsedManagedDownloadFileName(title = "伪装", artist = "大壮"),
+            LocalAudioImportManager.parseFileNameMetadata("大壮- 伪装.wav")
+        )
+        assertEquals(
+            ParsedManagedDownloadFileName(title = "敢爱敢做", artist = "林子祥"),
+            LocalAudioImportManager.parseFileNameMetadata("林子祥-敢爱敢做.ape")
+        )
+        assertEquals(
+            ParsedManagedDownloadFileName(title = "渡口"),
+            LocalAudioImportManager.parseFileNameMetadata("08 - 渡口_342b2.dff")
+        )
+        // 西式两段式不反转
+        assertNull(LocalAudioImportManager.parseFileNameMetadata("Hello - Adele.mp3"))
+    }
+
+    @Test
+    fun `garbage exotic titles are repaired from file name`() {
+        val dts = song(name = "song 2 dts", artist = "未知歌手", album = "Album", localFileName = "张学友-吻别.DTS")
+        val repairedDts = LocalAudioImportManager.repairQuickIdentityFromFileName(dts)
+        assertEquals("吻别", repairedDts.name)
+        assertEquals("张学友", repairedDts.artist)
+
+        val dff = song(name = "Du Kou", artist = "未知歌手", album = "Album", localFileName = "08 - 渡口_342b2.dff")
+        assertEquals("渡口", LocalAudioImportManager.repairQuickIdentityFromFileName(dff).name)
+
+        // 真实英文标题在普通格式下不被文件名盖掉
+        val mp3 = song(name = "Hello", artist = "Adele", album = "25", localFileName = "阿黛尔-你好.mp3")
+        assertEquals("Hello", LocalAudioImportManager.repairQuickIdentityFromFileName(mp3).name)
+    }
+
     private fun parseCommon(baseName: String) = LocalAudioImportManager.parseCommonManagedDownloadFileName(baseName)
 
     private fun titleFallback(current: String?, parsed: ParsedManagedDownloadFileName?) =

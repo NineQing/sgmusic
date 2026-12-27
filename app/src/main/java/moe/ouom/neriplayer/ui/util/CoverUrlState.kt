@@ -248,7 +248,8 @@ internal fun rememberSongDisplayCoverUrl(
     resolveLocalFallback: Boolean,
     downloadPresenceVersion: Int,
     allowEmbeddedCoverFallback: Boolean = true,
-    localAssetGeneration: String? = null
+    localAssetGeneration: String? = null,
+    offlineMode: Boolean = false
 ): String? {
     if (song.hasKnownEmptyLocalCover()) return null
     val context = LocalContext.current
@@ -471,8 +472,18 @@ internal fun rememberSongDisplayCoverUrl(
         }
         currentCoroutineContext().ensureActive()
         if (!isCurrentResolution()) return@LaunchedEffect
+        if (resolvedCover.isNullOrBlank() && !offlineMode && song.isLocalSong()) {
+            // 本地无内嵌/侧载图时在线多源补图，命中落盘后按本地引用显示
+            resolvedCover = OnlineLocalCoverResolver.resolve(appContext, song)
+                ?.takeIf { isUsableCoverReference(appContext, it) }
+            if (!resolvedCover.isNullOrBlank()) {
+                resolutionStage = "online"
+            }
+            currentCoroutineContext().ensureActive()
+            if (!isCurrentResolution()) return@LaunchedEffect
+        }
         if (!resolvedCover.isNullOrBlank()) {
-            resolutionStage = "fallback"
+            resolutionStage = resolutionStage.takeUnless { it == "none" } ?: "fallback"
             rememberResolvedCover(resolvedCacheKey, resolvedCover)
             coverUrl = retainCoverDuringResolution(coverUrl, resolvedCover)
             rememberStableCover(resolvedCover)

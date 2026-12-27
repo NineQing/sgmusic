@@ -55,7 +55,8 @@ internal object PlayerAmllLyricsSource {
             romanizedLyrics = parseEmbeddedPhoneticLyrics(resolved?.rawLyrics.orEmpty()),
             source = LyricSourcePreference.AmllTtml
         )
-        cache.put(cacheKey, result)
+        // 空结果不缓存：一次网络失败/无候选不能让这首歌进程内永远无歌词
+        if (result.lyrics.isNotEmpty()) cache.put(cacheKey, result)
         return result.lyrics
     }
 
@@ -66,9 +67,10 @@ internal object PlayerAmllLyricsSource {
         platformLyrics: List<LyricEntry>,
         amllLyricsEnabled: Boolean
     ): Boolean = biliCcLyricsLoaded ||
-        !preferWordTimedLyrics ||
+        !amllLyricsEnabled ||
         platformLyrics.hasWordTimedEntries() ||
-        !amllLyricsEnabled
+        // 平台/多源全空时 AMLL 必须真兜底，不受逐词偏好门控
+        (!preferWordTimedLyrics && platformLyrics.isNotEmpty())
 
     /** 跨源合并：逐字歌词优先，缺失的行用平台歌词补齐 */
     fun mergeAcrossSources(

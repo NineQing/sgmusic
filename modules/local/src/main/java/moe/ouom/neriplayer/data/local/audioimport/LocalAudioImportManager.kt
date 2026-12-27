@@ -729,7 +729,8 @@ object LocalAudioImportManager {
             currentTitle = queriedTitle,
             fallbackTitle = fallbackTitle,
             fileTitle = fallbackTitle,
-            parsed = parsedFileName
+            parsed = parsedFileName,
+            displayName = resolvedDisplayName
         )
         val resolvedTitle = resolvedParsedTitle
             ?: queriedTitle
@@ -823,9 +824,16 @@ object LocalAudioImportManager {
         quickSong: SongItem,
         detailedSong: SongItem
     ): SongItem {
-        val resolvedName = detailedSong.name
-            .takeIf(::isReadableQuickImportedTitle)
-            ?: quickSong.name
+        val detailedName = detailedSong.name.takeIf(::isReadableQuickImportedTitle)
+        val quickDisplayName = quickSong.localFileName ?: detailedSong.localFileName ?: ""
+        val resolvedName = if (
+            detailedName != null &&
+            isReplaceableGarbageTitle(detailedName, quickSong.name, quickDisplayName)
+        ) {
+            quickSong.name
+        } else {
+            detailedName ?: quickSong.name
+        }
         val resolvedArtist = normalizeQuickImportedMetadata(detailedSong.artist)
             ?: quickSong.artist
         val resolvedAlbum = normalizeLocalAlbumIdentity(
