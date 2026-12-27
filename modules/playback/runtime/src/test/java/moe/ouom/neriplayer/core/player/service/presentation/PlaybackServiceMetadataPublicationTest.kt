@@ -47,6 +47,27 @@ class PlaybackServiceMetadataPublicationTest {
     }
 
     @Test
+    fun `metadata decision covers playing route and ColorOS combinations`() {
+        val payload = ExternalBluetoothLyricPayload("line", "translation")
+        for (isPlaying in listOf(true, false)) {
+            for (route in listOf(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, null)) {
+                for (colorOs in listOf(true, false)) {
+                    val decision = serviceMetadataDecision(
+                        payload, route, BluetoothMetadataMode.SongAndLyrics, colorOs, isPlaying,
+                    )
+                    val bluetooth = route == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                    assertEquals(if (isPlaying) payload else ExternalBluetoothLyricPayload(), decision.payload)
+                    assertEquals(
+                        if (bluetooth) BluetoothMetadataMode.SongAndLyrics else BluetoothMetadataMode.Lyrics,
+                        decision.mode,
+                    )
+                    assertEquals(colorOs && !bluetooth, decision.keepStableIdentity)
+                }
+            }
+        }
+    }
+
+    @Test
     fun `paused playback restores song title on Bluetooth`() {
         val payload = ExternalBluetoothLyricPayload("line", "translation")
         val paused = serviceMetadataText(
