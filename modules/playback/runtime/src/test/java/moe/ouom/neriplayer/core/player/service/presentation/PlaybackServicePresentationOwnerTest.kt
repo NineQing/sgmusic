@@ -381,7 +381,7 @@ class PlaybackServicePresentationOwnerTest {
         roomPositionMs = 8_000L,
         buffering = false,
         transportActive = false,
-        enginePlaying = false,
+        enginePlaying = true,
         roomPlaying = false,
         playbackControlPlaying = false,
         audioRouteMuted = false,
