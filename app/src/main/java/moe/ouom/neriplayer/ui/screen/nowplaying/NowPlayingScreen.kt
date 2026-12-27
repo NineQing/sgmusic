@@ -261,9 +261,11 @@ fun NowPlayingScreen(
         isPlaying = isPlaying,
         usbPlaybackPreparing = usbPlaybackPreparing
     )
-    val bufferingTimedOut = rememberBufferingTimeoutState(
-        isPlaybackWaiting,
-        NOW_PLAYING_BUFFERING_TIMEOUT_MS
+    val bufferingTimeoutFlow = remember(isPlaybackWaiting) {
+        bufferingTimeoutFlow(isPlaybackWaiting, NOW_PLAYING_BUFFERING_TIMEOUT_MS)
+    }
+    val bufferingTimedOut by bufferingTimeoutFlow.collectAsStateWithLifecycle(
+        initialValue = false
     )
     val shuffleEnabled by PlayerManager.shuffleModeFlow.collectAsStateWithLifecycle()
     val repeatMode by PlayerManager.repeatModeFlow.collectAsStateWithLifecycle()

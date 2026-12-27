@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -773,7 +772,7 @@ internal fun shouldShowBufferingTimeout(
 
 /**
  * 缓冲超时状态流：短缓冲不打扰，持续卡住超过阈值才转为 true。
- * 逻辑抽成纯 Flow 以便单测完整覆盖分支，Compose 包装只做订阅。
+ * 调用方以等待状态为 key remember 本流并 collectAsStateWithLifecycle 订阅。
  */
 internal fun bufferingTimeoutFlow(
     isPlaybackWaiting: Boolean,
@@ -784,19 +783,6 @@ internal fun bufferingTimeoutFlow(
         delay(timeoutMillis.milliseconds)
         emit(true)
     }
-}
-
-/** 缓冲超时状态：订阅 [bufferingTimeoutFlow]，等待状态或阈值变化时重新计时。 */
-@Composable
-@NonRestartableComposable
-internal fun rememberBufferingTimeoutState(
-    isPlaybackWaiting: Boolean,
-    timeoutMillis: Long
-): Boolean {
-    val timeoutFlow = remember(isPlaybackWaiting, timeoutMillis) {
-        bufferingTimeoutFlow(isPlaybackWaiting, timeoutMillis)
-    }
-    return timeoutFlow.collectAsStateWithLifecycle(initialValue = false).value
 }
 
 /** 常驻缓冲超时提示：重试 / 换音质 / 换平台，触控目标不小于 48dp。 */
