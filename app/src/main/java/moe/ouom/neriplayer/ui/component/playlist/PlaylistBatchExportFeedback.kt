@@ -78,7 +78,8 @@ internal fun CoroutineScope.showPlaylistBatchExportAddedSongs(
     repository: LocalPlaylistRepository,
     targetPlaylistId: Long,
     targetPlaylistName: String,
-    addedSongs: List<SongItem>
+    addedSongs: List<SongItem>,
+    staleRemovedCount: Int = 0
 ) {
     val undoSongs = addedSongs.toList()
     showPlaylistBatchExportSnackbar(
@@ -86,6 +87,7 @@ internal fun CoroutineScope.showPlaylistBatchExportAddedSongs(
         snackbarHostState = snackbarHostState,
         targetPlaylistName = targetPlaylistName,
         addedSongs = undoSongs,
+        staleRemovedCount = staleRemovedCount,
         undoOperation = {
             if (undoSongs.isNotEmpty()) {
                 repository.removeSongsFromPlaylistByIdentity(targetPlaylistId, undoSongs)
@@ -109,15 +111,24 @@ private fun CoroutineScope.showPlaylistBatchExportSnackbar(
     snackbarHostState: SnackbarHostState,
     targetPlaylistName: String,
     addedSongs: List<SongItem>,
+    staleRemovedCount: Int = 0,
     undoOperation: suspend () -> Boolean
 ) {
     val addedCount = addedSongs.size
-    val message = context.resources.getQuantityString(
+    val baseMessage = context.resources.getQuantityString(
         AppR.plurals.playlist_batch_export_success,
         addedCount,
         addedCount,
         targetPlaylistName
     )
+    val message = if (staleRemovedCount > 0) {
+        baseMessage + "，" + context.getString(
+            CoreCommonR.string.local_playlist_stale_removed_summary,
+            staleRemovedCount
+        )
+    } else {
+        baseMessage
+    }
     launch {
         val result = snackbarHostState.showNeriSnackbar(
             message = message,

@@ -29,6 +29,7 @@ import moe.ouom.neriplayer.data.model.sync.nextLyricSyncRevision
  */
 
 import moe.ouom.neriplayer.data.model.playlist.LocalPlaylistSongAddResult
+import moe.ouom.neriplayer.data.model.playlist.LocalScannedFolderReconcileRequest
 import moe.ouom.neriplayer.data.model.playlist.LocalPlaylistSongDeleteResult
 import moe.ouom.neriplayer.data.model.playlist.LocalPlaylistDeleteResult
 import android.annotation.SuppressLint
@@ -815,14 +816,16 @@ class LocalPlaylistRepository private constructor(
 
     suspend fun addScannedSongsToPlaylistWithResult(
         playlistId: Long,
-        songs: List<SongItem>
+        songs: List<SongItem>,
+        reconcileRequest: LocalScannedFolderReconcileRequest? = null
     ): LocalPlaylistSongAddResult {
         return addSongsToPlaylistWithResult(
             playlistId = playlistId,
             songs = hydrateScannedSongIdentitiesForPersistence(songs),
             hydrateLocalMetadata = false,
             includeLocalMetadataFallback = true,
-            preserveScannedSourceAddedAt = true
+            preserveScannedSourceAddedAt = true,
+            reconcileRequest = reconcileRequest
         )
     }
 
@@ -861,12 +864,14 @@ class LocalPlaylistRepository private constructor(
     }
 
     suspend fun addScannedSongsToLocalFilesPlaylistWithResult(
-        songs: List<SongItem>
+        songs: List<SongItem>,
+        reconcileRequest: LocalScannedFolderReconcileRequest? = null
     ): LocalPlaylistSongAddResult {
         return addSongsToLocalFilesPlaylistWithResult(
             songs = hydrateScannedSongIdentitiesForPersistence(songs),
             hydrateLocalMetadata = false,
-            preserveScannedSourceAddedAt = true
+            preserveScannedSourceAddedAt = true,
+            reconcileRequest = reconcileRequest
         )
     }
 
