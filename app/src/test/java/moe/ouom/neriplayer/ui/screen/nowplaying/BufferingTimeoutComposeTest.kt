@@ -15,6 +15,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import moe.ouom.neriplayer.common.R as CoreCommonR
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
@@ -58,9 +60,13 @@ class BufferingTimeoutComposeTest {
                 )
             }
         }
-        composeRule.onNodeWithText("加载时间较长，可以尝试").assertIsDisplayed()
-        composeRule.onNodeWithText("换音质").performClick()
-        composeRule.onNodeWithText("换平台").performClick()
+        val resources = RuntimeEnvironment.getApplication().resources
+        val title = resources.getString(CoreCommonR.string.nowplaying_buffering_timeout_title)
+        val qualityLabel = resources.getString(CoreCommonR.string.nowplaying_buffering_timeout_quality)
+        val platformLabel = resources.getString(CoreCommonR.string.nowplaying_buffering_timeout_platform)
+        composeRule.onNodeWithText(title).assertIsDisplayed()
+        composeRule.onNodeWithText(qualityLabel).performClick()
+        composeRule.onNodeWithText(platformLabel).performClick()
         assertEquals(1, quality)
         assertEquals(1, platform)
 
@@ -68,8 +74,8 @@ class BufferingTimeoutComposeTest {
             showQuality = false
             showPlatform = false
         }
-        composeRule.onNodeWithText("换音质").assertDoesNotExist()
-        composeRule.onNodeWithText("换平台").assertDoesNotExist()
+        composeRule.onNodeWithText(qualityLabel).assertDoesNotExist()
+        composeRule.onNodeWithText(platformLabel).assertDoesNotExist()
         assertEquals(0, retries)
     }
 }
