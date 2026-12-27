@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -30,12 +31,15 @@ class BufferingTimeoutComposeTest {
     fun `timeout state only turns true after sustained waiting and resets`() {
         var waiting by mutableStateOf(false)
         composeRule.setContent {
-            val timedOut = rememberBufferingTimeoutState(waiting, timeoutMillis = 0L)
+            val timedOut = rememberBufferingTimeoutState(waiting, timeoutMillis = 50L)
             Text(if (timedOut) "timed-out" else "waiting")
         }
         composeRule.onNodeWithText("waiting").assertIsDisplayed()
 
         composeRule.runOnIdle { waiting = true }
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("timed-out").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("timed-out").assertIsDisplayed()
 
         composeRule.runOnIdle { waiting = false }
