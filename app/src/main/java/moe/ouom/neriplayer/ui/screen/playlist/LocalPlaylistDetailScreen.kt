@@ -584,7 +584,8 @@ fun LocalPlaylistDetailScreen(
                         repository = repo,
                         targetPlaylistId = LocalFilesPlaylist.SYSTEM_ID,
                         targetPlaylistName = composeResources.getString(CoreCommonR.string.local_files),
-                        addedSongs = result.addedSongs
+                        addedSongs = result.addedSongs,
+                        staleRemovedCount = result.staleRemovedCount
                     )
                     return
                 }
@@ -622,7 +623,16 @@ fun LocalPlaylistDetailScreen(
                             )
                         }
                     }
-                    snackbarHostState.showNeriSnackbar(message)
+                    snackbarHostState.showNeriSnackbar(
+                        if (result.staleRemovedCount > 0) {
+                            message + "，" + composeResources.getString(
+                                CoreCommonR.string.local_playlist_stale_removed_summary,
+                                result.staleRemovedCount
+                            )
+                        } else {
+                            message
+                        }
+                    )
                 }
             }
 
@@ -651,7 +661,8 @@ fun LocalPlaylistDetailScreen(
                         repository = repo,
                         targetPlaylistId = targetPlaylistId,
                         targetPlaylistName = targetPlaylistName,
-                        addedSongs = result.addedSongs
+                        addedSongs = result.addedSongs,
+                        staleRemovedCount = result.staleRemovedCount
                     )
                     return
                 }
@@ -665,7 +676,16 @@ fun LocalPlaylistDetailScreen(
                     } else {
                         composeResources.getString(CoreCommonR.string.local_playlist_add_scanned_no_new)
                     }
-                    snackbarHostState.showNeriSnackbar(message)
+                    snackbarHostState.showNeriSnackbar(
+                        if (result.staleRemovedCount > 0) {
+                            message + "，" + composeResources.getString(
+                                CoreCommonR.string.local_playlist_stale_removed_summary,
+                                result.staleRemovedCount
+                            )
+                        } else {
+                            message
+                        }
+                    )
                 }
             }
 

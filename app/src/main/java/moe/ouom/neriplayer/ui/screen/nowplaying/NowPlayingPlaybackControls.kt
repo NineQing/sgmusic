@@ -72,6 +72,8 @@ import moe.ouom.neriplayer.ui.component.sheet.bottomSheetDragBlocker
 import moe.ouom.neriplayer.ui.haptic.HapticFeedbackEffect
 import moe.ouom.neriplayer.ui.haptic.performHapticFeedback
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import moe.ouom.neriplayer.ui.theme.NeriDesign
 import moe.ouom.neriplayer.ui.theme.neriRoundedShape
 import kotlin.time.Duration.Companion.milliseconds
@@ -768,22 +770,19 @@ internal fun shouldShowBufferingTimeout(
     timeoutMillis: Long = NOW_PLAYING_BUFFERING_TIMEOUT_MS
 ): Boolean = isPlaybackWaiting && elapsedMillis >= timeoutMillis
 
-/** 缓冲超时状态：短缓冲不打扰，持续卡住时给出可操作的常驻提示。 */
-@Composable
-internal fun rememberBufferingTimeoutState(
+/**
+ * 缓冲超时状态流：短缓冲不打扰，持续卡住超过阈值才转为 true。
+ * 调用方以等待状态为 key remember 本流并 collectAsStateWithLifecycle 订阅。
+ */
+internal fun bufferingTimeoutFlow(
     isPlaybackWaiting: Boolean,
-    timeoutMillis: Long = NOW_PLAYING_BUFFERING_TIMEOUT_MS
-): Boolean {
-    var timedOut by remember { mutableStateOf(false) }
-    LaunchedEffect(isPlaybackWaiting, timeoutMillis) {
-        if (!isPlaybackWaiting) {
-            timedOut = false
-            return@LaunchedEffect
-        }
+    timeoutMillis: Long
+): Flow<Boolean> = flow {
+    emit(false)
+    if (isPlaybackWaiting) {
         delay(timeoutMillis.milliseconds)
-        timedOut = true
+        emit(true)
     }
-    return timedOut
 }
 
 /** 常驻缓冲超时提示：重试 / 换音质 / 换平台，触控目标不小于 48dp。 */

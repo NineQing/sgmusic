@@ -3,6 +3,7 @@ package moe.ouom.neriplayer.data.local.playlist
 import moe.ouom.neriplayer.data.identity.identity
 import moe.ouom.neriplayer.data.identity.sameIdentityAs
 import moe.ouom.neriplayer.data.model.playlist.LocalPlaylistSongAddResult
+import moe.ouom.neriplayer.data.model.playlist.LocalScannedFolderReconcileRequest
 
 import moe.ouom.neriplayer.data.local.playlist.LocalPlaylistRepository.SongDuplicateIndex
 import moe.ouom.neriplayer.data.local.playlist.LocalPlaylistRepository.SongMatchIndex
@@ -229,6 +230,31 @@ internal fun LocalPlaylistRepository.filterNewSongs(
     }
 }
 
+/**
+ * 扫描导入同一次提交里先修复可认亲的回收站条目, 再按完整扫描结果对账清理
+ * 被扫文件夹内已不存在的存量条目; 返回 (保留条目, 被清理条目)
+ */
+internal fun reconcileExistingSongsWithScannedFolder(
+    existingSongs: List<SongItem>,
+    selectedSongs: List<SongItem>,
+    reconcileRequest: LocalScannedFolderReconcileRequest?
+): Pair<MutableList<SongItem>, List<SongItem>> {
+    val repairCandidates = reconcileRequest?.scannedSongs ?: selectedSongs
+    val repairedSongs = LocalSongSupport.repairTrashedLocalEntries(
+        existingSongs = existingSongs,
+        scannedSongs = repairCandidates
+    )
+    if (reconcileRequest == null) return repairedSongs.toMutableList() to emptyList()
+    val reconciled = LocalSongSupport.reconcileScannedFolderEntries(
+        existingSongs = repairedSongs,
+        scannedSongs = reconcileRequest.scannedSongs,
+        scannedFolderReference = reconcileRequest.folderReference,
+        scanCompleted = reconcileRequest.completed,
+        scanFailedCount = reconcileRequest.failedCount
+    )
+    return reconciled.keptSongs.toMutableList() to reconciled.removedSongs
+}
+
 internal fun LocalPlaylistRepository.nextPlaylistId(existing: List<LocalPlaylist>): Long {
     val usedIds = existing.mapTo(HashSet(existing.size)) { it.id }
     var candidate = System.currentTimeMillis()
@@ -279,21 +305,24 @@ internal suspend fun LocalPlaylistRepository.addSongsToPlaylistWithResult(
     songs: List<SongItem>,
     hydrateLocalMetadata: Boolean,
     includeLocalMetadataFallback: Boolean = false,
-    preserveScannedSourceAddedAt: Boolean = false
+    preserveScannedSourceAddedAt: Boolean = false,
+    reconcileRequest: LocalScannedFolderReconcileRequest? = null
 ): LocalPlaylistSongAddResult {
     return withContext(Dispatchers.IO) {
-        if (songs.isEmpty()) return@withContext LocalPlaylistSongAddResult(emptyList())
+        // 没勾选新歌也要能对账清理存量失效条目, 不能在这里提前返回
+        if (songs.isEmpty() && reconcileRequest == null) {
+            return@withContext LocalPlaylistSongAddResult(emptyList())
+        }
         val now = System.currentTimeMillis()
         val hydratedSongs = hydrateLocalSongsForPersistence(songs, hydrateLocalMetadata)
         commitPlaylistMutation {
-            LocalPlaylistSongAddResult(
-                addedSongs = addStampedSongsToPlaylistLocked(
-                    playlistId = playlistId,
-                    songs = hydratedSongs,
-                    now = now,
-                    includeLocalMetadataFallback = includeLocalMetadataFallback,
-                    preserveScannedSourceAddedAt = preserveScannedSourceAddedAt
-                )
+            addStampedSongsToPlaylistLocked(
+                playlistId = playlistId,
+                songs = hydratedSongs,
+                now = now,
+                includeLocalMetadataFallback = includeLocalMetadataFallback,
+                preserveScannedSourceAddedAt = preserveScannedSourceAddedAt,
+                reconcileRequest = reconcileRequest
             )
         }
     }
@@ -304,13 +333,15 @@ internal suspend fun LocalPlaylistRepository.addStampedSongsToPlaylistLocked(
     songs: List<SongItem>,
     now: Long,
     includeLocalMetadataFallback: Boolean = false,
-    preserveScannedSourceAddedAt: Boolean = false
-): List<SongItem> {
-    if (songs.isEmpty()) {
-        return emptyList()
+    preserveScannedSourceAddedAt: Boolean = false,
+    reconcileRequest: LocalScannedFolderReconcileRequest? = null
+): LocalPlaylistSongAddResult {
+    if (songs.isEmpty() && reconcileRequest == null) {
+        return LocalPlaylistSongAddResult(emptyList())
     }
 
     var addedSongs = emptyList<SongItem>()
+    var removedStaleSongs = emptyList<SongItem>()
     var syncMutation = LocalPlaylistSyncMutation()
     val updated = _playlists.value.map { playlist ->
         if (playlist.id != playlistId) return@map playlist
@@ -323,12 +354,17 @@ internal suspend fun LocalPlaylistRepository.addStampedSongsToPlaylistLocked(
         } else {
             ScannedPlaylistMetadataMerge(playlist.songs)
         }
-        // 扫描到真实文件时先原地修复回收站失效条目, 再走正常去重
-        val existingSongs = LocalSongSupport.repairTrashedLocalEntries(
+        // 扫描到真实文件时先原地修复回收站失效条目, 再按完整扫描结果对账清理存量失效条目
+        val (existingSongs, removedStale) = reconcileExistingSongsWithScannedFolder(
             existingSongs = scannedMetadata.songs,
-            scannedSongs = songs
-        ).toMutableList()
+            selectedSongs = songs,
+            reconcileRequest = reconcileRequest
+        )
+        removedStaleSongs = removedStale
         syncMutation += scannedMetadata.syncMutation
+        if (removedStale.isNotEmpty()) {
+            syncMutation += buildPlaylistSongDeletionMutation(playlist.id, removedStale, now)
+        }
         val newSongs = filterNewSongs(
             existingSongs = existingSongs,
             candidates = songs,
@@ -337,7 +373,7 @@ internal suspend fun LocalPlaylistRepository.addStampedSongsToPlaylistLocked(
         if (newSongs.isEmpty()) {
             if (existingSongs == playlist.songs) playlist else playlist.copy(
                 songs = existingSongs,
-                modifiedAt = if (scannedMetadata.syncMutation.isEmpty) playlist.modifiedAt else now,
+                modifiedAt = now,
                 songOrderVersion = DISPLAY_ORDER_SONG_ORDER_VERSION
             )
         } else {
@@ -356,20 +392,27 @@ internal suspend fun LocalPlaylistRepository.addStampedSongsToPlaylistLocked(
         }
     }
     publishLocked(updated, syncMutation = syncMutation)
-    return addedSongs
+    return LocalPlaylistSongAddResult(
+        addedSongs = addedSongs,
+        removedStaleSongs = removedStaleSongs
+    )
 }
 
 internal suspend fun LocalPlaylistRepository.addSongsToLocalFilesPlaylistWithResult(
     songs: List<SongItem>,
     hydrateLocalMetadata: Boolean,
-    preserveScannedSourceAddedAt: Boolean = false
+    preserveScannedSourceAddedAt: Boolean = false,
+    reconcileRequest: LocalScannedFolderReconcileRequest? = null
 ): LocalPlaylistSongAddResult {
     return withContext(Dispatchers.IO) {
-        if (songs.isEmpty()) return@withContext LocalPlaylistSongAddResult(emptyList())
+        if (songs.isEmpty() && reconcileRequest == null) {
+            return@withContext LocalPlaylistSongAddResult(emptyList())
+        }
         val now = System.currentTimeMillis()
         val hydratedSongs = hydrateLocalSongsForPersistence(songs, hydrateLocalMetadata)
         commitPlaylistMutation {
             var addedSongs = emptyList<SongItem>()
+            var removedStaleSongs = emptyList<SongItem>()
             var syncMutation = LocalPlaylistSyncMutation()
             val updated = _playlists.value.map { playlist ->
                 if (!isLocalFilesPlaylist(playlist.id, playlist.name)) {
@@ -381,10 +424,12 @@ internal suspend fun LocalPlaylistRepository.addSongsToLocalFilesPlaylistWithRes
                 } else {
                     ScannedPlaylistMetadataMerge(playlist.songs)
                 }
-                val existingSongs = LocalSongSupport.repairTrashedLocalEntries(
+                val (existingSongs, removedStale) = reconcileExistingSongsWithScannedFolder(
                     existingSongs = scannedMetadata.songs,
-                    scannedSongs = hydratedSongs
-                ).toMutableList()
+                    selectedSongs = hydratedSongs,
+                    reconcileRequest = reconcileRequest
+                )
+                removedStaleSongs = removedStale
                 syncMutation += scannedMetadata.syncMutation
                 val newSongs = filterNewSongs(
                     existingSongs = existingSongs,
@@ -415,7 +460,10 @@ internal suspend fun LocalPlaylistRepository.addSongsToLocalFilesPlaylistWithRes
                 }
             }
             publishLocked(updated, syncMutation = syncMutation)
-            LocalPlaylistSongAddResult(addedSongs)
+            LocalPlaylistSongAddResult(
+                addedSongs = addedSongs,
+                removedStaleSongs = removedStaleSongs
+            )
         }
     }
 }
