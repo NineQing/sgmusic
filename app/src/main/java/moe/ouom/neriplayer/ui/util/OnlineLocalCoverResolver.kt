@@ -16,7 +16,7 @@ import moe.ouom.neriplayer.common.logging.NPLogger
 import moe.ouom.neriplayer.core.di.AppContainer
 import moe.ouom.neriplayer.data.local.media.CustomSongCoverStorage
 import moe.ouom.neriplayer.data.model.SongItem
-import moe.ouom.neriplayer.data.model.stableKey
+import moe.ouom.neriplayer.data.identity.stableKey
 import moe.ouom.neriplayer.platform.search.api.PlatformSearchType
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
