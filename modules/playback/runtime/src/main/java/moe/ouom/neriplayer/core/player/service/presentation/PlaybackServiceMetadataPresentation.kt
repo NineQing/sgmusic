@@ -34,16 +34,21 @@ internal fun serviceMetadataText(
     mode: BluetoothMetadataMode = BluetoothMetadataMode.SongAndLyrics,
     normalAlbum: String? = null,
     colorOsLyricsEnabled: Boolean = false,
+    isPlaying: Boolean = true,
 ): ExternalBluetoothMetadataText {
     val text = resolveExternalBluetoothMetadataText(
         normalTitle = serviceNotificationTitle(song),
         normalArtist = serviceMetadataArtist(song),
-        payload = payload,
+        // 暂停/结束恢复歌名, 避免车机停在最后一行歌词
+        payload = if (isPlaying) payload else ExternalBluetoothLyricPayload(),
         useBluetoothLyrics = shouldUseExternalBluetoothLyrics(audioDeviceType, payload, forceSendLyrics),
         normalAlbum = normalAlbum ?: serviceMetadataAlbum(song),
         mode = if (audioDeviceType?.let(::isBluetoothOutputType) == true) mode else BluetoothMetadataMode.Lyrics,
     )
-    return if (colorOsLyricsEnabled) text.copy(
+    // ColorOS 锁屏歌词靠 lyricInfo, 标题保持歌名即可; 但车机 AVRCP 只读 TITLE/ARTIST,
+    // 不读 DISPLAY_TITLE, 蓝牙输出时必须让歌词进标题, 否则车机永远只显示歌名
+    val bluetoothOutput = audioDeviceType?.let(::isBluetoothOutputType) == true
+    return if (colorOsLyricsEnabled && !bluetoothOutput) text.copy(
         title = serviceNotificationTitle(song), artist = serviceMetadataArtist(song),
     ) else text
 }

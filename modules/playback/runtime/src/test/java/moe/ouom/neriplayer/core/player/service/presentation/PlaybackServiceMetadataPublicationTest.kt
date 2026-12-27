@@ -30,15 +30,32 @@ class PlaybackServiceMetadataPublicationTest {
     private val iconBitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
 
     @Test
-    fun `ColorOS keeps stable platform identity while preserving Bluetooth display lyrics`() {
+    fun `ColorOS keeps stable identity on speaker but Bluetooth title carries lyrics for car AVRCP`() {
         for (mode in listOf(BluetoothMetadataMode.Lyrics, BluetoothMetadataMode.SongAndLyrics)) {
-            val text = serviceMetadataText(song, ExternalBluetoothLyricPayload("line", "translation"), AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, false, mode, colorOsLyricsEnabled = true)
-            assertEquals("Song", text.title)
-            assertEquals("Artist", text.artist)
-            val baseline = serviceMetadataText(song, ExternalBluetoothLyricPayload("line", "translation"), AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, false, mode)
-            assertEquals(baseline.displayTitle, text.displayTitle)
-            assertEquals(baseline.displaySubtitle, text.displaySubtitle)
+            val payload = ExternalBluetoothLyricPayload("line", "translation")
+            // 车机只读 TITLE/ARTIST, 蓝牙时歌词必须进标题, 不能只放 DISPLAY_TITLE
+            val bluetooth = serviceMetadataText(song, payload, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, false, mode, colorOsLyricsEnabled = true)
+            val baseline = serviceMetadataText(song, payload, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, false, mode)
+            assertEquals(baseline.title, bluetooth.title)
+            assertEquals(baseline.artist, bluetooth.artist)
+            assertTrue(bluetooth.title.contains("line"))
+            // 非蓝牙保持 ColorOS 稳定标题, 锁屏歌词走 lyricInfo
+            val speaker = serviceMetadataText(song, payload, AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, true, mode, colorOsLyricsEnabled = true)
+            assertEquals("Song", speaker.title)
+            assertEquals("Artist", speaker.artist)
         }
+    }
+
+    @Test
+    fun `paused playback restores song title on Bluetooth`() {
+        val payload = ExternalBluetoothLyricPayload("line", "translation")
+        val paused = serviceMetadataText(
+            song, payload, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, false,
+            BluetoothMetadataMode.Lyrics, colorOsLyricsEnabled = true, isPlaying = false,
+        )
+        assertEquals("Song", paused.title)
+        assertEquals("Artist", paused.artist)
+        assertEquals("Song", paused.displayTitle)
     }
 
     @Test

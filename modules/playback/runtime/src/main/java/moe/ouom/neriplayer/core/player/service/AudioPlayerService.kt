@@ -998,6 +998,8 @@ class AudioPlayerService : Service() {
 
         serviceScope.launch {
             PlayerManager.isPlayingFlow.collectSafely("isPlayingFlow") {
+                // 暂停恢复歌名、续播恢复歌词行, 车机标题随播放状态切换
+                updateMetadata()
                 updatePlaybackState()
                 updateNotification()
                 updateUsbExclusiveServiceKeepAlive("is_playing")
