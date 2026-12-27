@@ -30,9 +30,11 @@ class BufferingTimeoutComposeTest {
     @Test
     fun `timeout state only turns true after sustained waiting and resets`() {
         var waiting by mutableStateOf(false)
+        var timeout by mutableStateOf(50L)
         composeRule.setContent {
-            val timedOut = rememberBufferingTimeoutState(waiting, timeoutMillis = 50L)
-            Text(if (timedOut) "timed-out" else "waiting")
+            val timedOut = rememberBufferingTimeoutState(waiting, timeoutMillis = timeout)
+            val defaultTimedOut = rememberBufferingTimeoutState(false)
+            Text(if (timedOut || defaultTimedOut) "timed-out" else "waiting")
         }
         composeRule.onNodeWithText("waiting").assertIsDisplayed()
 
@@ -42,6 +44,16 @@ class BufferingTimeoutComposeTest {
         }
         composeRule.onNodeWithText("timed-out").assertIsDisplayed()
 
+        composeRule.runOnIdle { waiting = false }
+        composeRule.onNodeWithText("waiting").assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            timeout = 10L
+            waiting = true
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("timed-out").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.runOnIdle { waiting = false }
         composeRule.onNodeWithText("waiting").assertIsDisplayed()
     }
