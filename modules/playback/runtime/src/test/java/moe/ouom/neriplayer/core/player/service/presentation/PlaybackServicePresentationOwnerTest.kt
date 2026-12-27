@@ -295,7 +295,7 @@ class PlaybackServicePresentationOwnerTest {
     @Test
     fun `lyric metadata changes repost the notification once while the screen is on`() = runTest {
         val current = song()
-        val source = FakeSource(playback(current))
+        val source = FakeSource(playback(current).copy(enginePlaying = true))
         val port = mock(PlaybackServicePresentationPort::class.java)
         val artwork = lyricArtwork(current)
         val owner = owner(source, backgroundScope, port, artwork)
@@ -319,7 +319,7 @@ class PlaybackServicePresentationOwnerTest {
     @Test
     fun `screen off defers the lyric repost until the screen turns on`() = runTest {
         val current = song()
-        val source = FakeSource(playback(current))
+        val source = FakeSource(playback(current).copy(enginePlaying = true))
         val port = mock(PlaybackServicePresentationPort::class.java)
         val owner = owner(source, backgroundScope, port, lyricArtwork(current))
         val lyricState = StatusBarLyricNotificationState(false, null)
@@ -342,7 +342,7 @@ class PlaybackServicePresentationOwnerTest {
     @Test
     fun `flyme status bar lyrics keep their own per line notification`() = runTest {
         val current = song()
-        val source = FakeSource(playback(current))
+        val source = FakeSource(playback(current).copy(enginePlaying = true))
         val port = mock(PlaybackServicePresentationPort::class.java)
         val owner = owner(source, backgroundScope, port, lyricArtwork(current))
         val flymeState = StatusBarLyricNotificationState(true, "line")

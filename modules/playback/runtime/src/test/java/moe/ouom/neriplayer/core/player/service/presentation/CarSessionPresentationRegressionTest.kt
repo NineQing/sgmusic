@@ -69,7 +69,7 @@ class CarSessionPresentationRegressionTest {
     @Test
     fun `changing bluetooth modes publishes their real metadata and unchanged updates are deduplicated`() = runTest {
         MetadataBuilders().use { builders ->
-            val source = FakeSource(playback(listOf(song(1)), 0)).apply {
+            val source = FakeSource(playback(listOf(song(1)), 0).copy(enginePlaying = true)).apply {
                 metadataInputs = bluetoothLyrics()
             }
             val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))

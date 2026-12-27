@@ -336,6 +336,7 @@ internal class PlaybackServicePresentationOwner(
             mode = bluetoothMode,
             normalAlbum = metadataInputs.album,
             colorOsLyricsEnabled = metadataInputs.colorOsLyricsEnabled,
+            isPlaying = playback.enginePlaying || playback.roomPlaying,
         )
         val snapshot = serviceMetadataSnapshot(
             song, text, artworkSnapshot, playback.queue.size, playback.queueIndex,
