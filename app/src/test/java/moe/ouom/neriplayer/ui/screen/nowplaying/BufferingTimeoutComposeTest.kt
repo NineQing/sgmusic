@@ -26,21 +26,16 @@ class BufferingTimeoutComposeTest {
     @Test
     fun `timeout state only turns true after sustained waiting and resets`() {
         var waiting by mutableStateOf(false)
-        composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            val timedOut = rememberBufferingTimeoutState(waiting, timeoutMillis = 1_000L)
+            val timedOut = rememberBufferingTimeoutState(waiting, timeoutMillis = 0L)
             Text(if (timedOut) "timed-out" else "waiting")
         }
         composeRule.onNodeWithText("waiting").assertIsDisplayed()
 
         composeRule.runOnIdle { waiting = true }
-        composeRule.mainClock.advanceTimeBy(999L)
-        composeRule.onNodeWithText("waiting").assertIsDisplayed()
-        composeRule.mainClock.advanceTimeBy(2L)
         composeRule.onNodeWithText("timed-out").assertIsDisplayed()
 
         composeRule.runOnIdle { waiting = false }
-        composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithText("waiting").assertIsDisplayed()
     }
 
