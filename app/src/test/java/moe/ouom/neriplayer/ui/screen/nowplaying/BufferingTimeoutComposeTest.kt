@@ -31,30 +31,39 @@ class BufferingTimeoutComposeTest {
     fun `timeout state only turns true after sustained waiting and resets`() {
         var waiting by mutableStateOf(false)
         var timeout by mutableStateOf(50L)
+        var tick by mutableStateOf(0)
         composeRule.setContent {
             val timedOut = rememberBufferingTimeoutState(waiting, timeoutMillis = timeout)
-            Text(if (timedOut) "timed-out" else "waiting")
+            Text(if (timedOut) "timed-out-$tick" else "waiting-$tick")
         }
-        composeRule.onNodeWithText("waiting").assertIsDisplayed()
+        composeRule.onNodeWithText("waiting-0").assertIsDisplayed()
+
+        // 同参数重组：不重新计时，状态保持
+        composeRule.runOnIdle { tick = 1 }
+        composeRule.onNodeWithText("waiting-1").assertIsDisplayed()
+
+        // 只改阈值、等待状态不变：重新订阅但仍为未超时
+        composeRule.runOnIdle { timeout = 60L }
+        composeRule.onNodeWithText("waiting-1").assertIsDisplayed()
 
         composeRule.runOnIdle { waiting = true }
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("timed-out").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("timed-out-1").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("timed-out").assertIsDisplayed()
+        composeRule.onNodeWithText("timed-out-1").assertIsDisplayed()
 
         composeRule.runOnIdle { waiting = false }
-        composeRule.onNodeWithText("waiting").assertIsDisplayed()
+        composeRule.onNodeWithText("waiting-1").assertIsDisplayed()
 
         composeRule.runOnIdle {
             timeout = 10L
             waiting = true
         }
         composeRule.waitUntil(timeoutMillis = 5_000L) {
-            composeRule.onAllNodesWithText("timed-out").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("timed-out-1").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.runOnIdle { waiting = false }
-        composeRule.onNodeWithText("waiting").assertIsDisplayed()
+        composeRule.onNodeWithText("waiting-1").assertIsDisplayed()
     }
 
     @Test

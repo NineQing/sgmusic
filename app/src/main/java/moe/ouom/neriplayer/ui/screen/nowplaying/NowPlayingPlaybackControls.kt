@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -787,6 +788,7 @@ internal fun bufferingTimeoutFlow(
 
 /** 缓冲超时状态：订阅 [bufferingTimeoutFlow]，等待状态或阈值变化时重新计时。 */
 @Composable
+@NonRestartableComposable
 internal fun rememberBufferingTimeoutState(
     isPlaybackWaiting: Boolean,
     timeoutMillis: Long
