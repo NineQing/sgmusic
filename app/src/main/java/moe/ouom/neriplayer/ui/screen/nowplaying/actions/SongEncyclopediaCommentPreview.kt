@@ -114,7 +114,7 @@ internal fun SongEncyclopediaCommentPreview(
                                 floor = index + 1,
                                 offlineMode = offlineMode,
                                 isLiking = comment.id in ui.likingIds,
-                                likeEnabled = ui.previewLikesEnabled,
+                                likeEnabled = ui.previewLikesEnabled && source.platform.supportsCommentWrite,
                                 onLike = { commentViewModel.toggleLike(comment.id) },
                                 onReply = {},
                                 onToggleReplies = {},

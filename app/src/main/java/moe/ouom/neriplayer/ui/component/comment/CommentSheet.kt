@@ -230,6 +230,8 @@ internal fun CommentSheetContent(
         onReply(target)
         if (target != null) replyFocusRequest++
     }
+    // QQ / 酷狗 / 酷我仅支持查看评论：隐藏输入框、禁用点赞与回复入口，但保留楼中楼查看
+    val readOnly = ui.source?.platform?.supportsCommentWrite == false
 
     // 切换评论来源（换歌 / 自动切歌）时把列表位置重置到顶部: 数据已整体替换, 旧的滚动位置会让新来源停在中间 (§23/§24)
     LaunchedEffect(ui.source, ui.sort) {
@@ -354,9 +356,10 @@ internal fun CommentSheetContent(
                 ) {
                     ui.comments.forEachIndexed { index, comment ->
                         val thread = ui.replyThreads[comment.id]
-                        val replyEnabled = !offlineMode && !ui.isSending
+                        val replyEnabled = !offlineMode && !ui.isSending && !readOnly
                         // 一级评论与楼中楼共用同一个点赞可用性判断 (真机反馈 #3)
-                        val likeEnabled = !ui.isRefreshing && !ui.isCheckingCache && !ui.isLoadingMore && !ui.isSending && ui.pendingSort == null
+                        val likeEnabled = !readOnly && !ui.isRefreshing && !ui.isCheckingCache && !ui.isLoadingMore &&
+                            !ui.isSending && ui.pendingSort == null
                         item(key = "${comment.platform.name}:${comment.id}", contentType = "comment") {
                             CommentItem(
                                 comment = comment,
@@ -364,6 +367,7 @@ internal fun CommentSheetContent(
                                 offlineMode = offlineMode,
                                 isLiking = comment.id in ui.likingIds,
                                 likeEnabled = likeEnabled,
+                                showReplyButton = !readOnly,
                                 onLike = { onLike(comment.id) },
                                 onReply = requestReply,
                                 onToggleReplies = { onToggleReplies(comment.id) },
@@ -387,6 +391,7 @@ internal fun CommentSheetContent(
                                     isLiking = reply.id in ui.likingIds,
                                     likeEnabled = likeEnabled,
                                     onLike = { onLike(reply.id) },
+                                    showReplyAction = !readOnly,
                                     onTimestampClick = onTimestampClick
                                 )
                             }
@@ -468,8 +473,12 @@ internal fun CommentSheetContent(
             }
         }
 
-        CommentComposer(ui, offlineMode, onDraft, requestReply, onSend, replyFocusRequest,
-            compact = landscape)
+        if (readOnly) {
+            CommentReadOnlyHint(compact = landscape)
+        } else {
+            CommentComposer(ui, offlineMode, onDraft, requestReply, onSend, replyFocusRequest,
+                compact = landscape)
+        }
     }
 }
 

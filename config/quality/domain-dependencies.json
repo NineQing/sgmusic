@@ -3209,7 +3209,8 @@
       "moe.ouom.neriplayer.common.json.JsonArrayExtensionsKt",
       "moe.ouom.neriplayer.data.model.SongSourceTags*",
       "moe.ouom.neriplayer.data.model.comments.CommentPageKt",
-      "org.json.*"
+      "org.json.*",
+      "okhttp3.*"
     ],
     "bridges": {},
     "descriptor_only": []

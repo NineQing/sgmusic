@@ -41,6 +41,20 @@ import moe.ouom.neriplayer.ui.viewmodel.CommentListStatus
 import moe.ouom.neriplayer.ui.viewmodel.CommentUiState
 import moe.ouom.neriplayer.R as AppR
 
+/** 只读平台的底部提示：替代输入框，明确告知当前平台仅支持查看评论。 */
+@Composable
+internal fun CommentReadOnlyHint(compact: Boolean = false) {
+    Text(
+        text = stringResource(AppR.string.comment_read_only_hint),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("comment-read-only-hint")
+            .padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 12.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+}
+
 @Composable
 internal fun CommentComposer(
     ui: CommentUiState,

@@ -77,6 +77,7 @@ class CommentRepositoryCacheOwnershipTest(private val platform: CommentPlatform)
         when (platform) {
             CommentPlatform.NETEASE -> `when`(netease.commentCacheSessionKey()).thenReturn("old", "new")
             CommentPlatform.BILIBILI -> `when`(bili.commentCacheSessionKey()).thenReturn("old", "new")
+            else -> error("unsupported platform in cache ownership test: $platform")
         }
         assertEquals("1", repository.loadComments(source, 1, 20, forceRefresh = true).comments.single().id)
         for (session in listOf("old", "new")) {
@@ -97,6 +98,7 @@ class CommentRepositoryCacheOwnershipTest(private val platform: CommentPlatform)
                 .thenAnswer { throw IOException("offline") }
             CommentPlatform.BILIBILI -> `when`(bili.setVideoCommentLiked(123L, "1", true))
                 .thenAnswer { throw IOException("offline") }
+            else -> error("unsupported platform in cache ownership test: $platform")
         }
         assertTrue(runCatching { repository.setLiked(source, "1", true) }.exceptionOrNull() is IOException)
         for (session in listOf("old", "new")) {
@@ -114,6 +116,7 @@ class CommentRepositoryCacheOwnershipTest(private val platform: CommentPlatform)
                 .thenAnswer { throw IOException("offline") }
             CommentPlatform.BILIBILI -> `when`(bili.sendVideoComment(123L, "text", null, null))
                 .thenAnswer { throw IOException("offline") }
+            else -> error("unsupported platform in cache ownership test: $platform")
         }
         assertTrue(runCatching { repository.sendComment(source, "text") }.exceptionOrNull() is IOException)
         assertNull(repository.cachedComments(source, 20, CommentSort.HOT))
@@ -121,7 +124,8 @@ class CommentRepositoryCacheOwnershipTest(private val platform: CommentPlatform)
 
     @Test
     fun `wrong platform is rejected before client access`(): Unit = runBlocking {
-        val wrong = source.copy(platform = CommentPlatform.entries.single { it != platform })
+        val otherPlatform = if (platform == CommentPlatform.NETEASE) CommentPlatform.BILIBILI else CommentPlatform.NETEASE
+        val wrong = source.copy(platform = otherPlatform)
         assertTrue(runCatching { repository.loadComments(wrong, 1, 20) }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { repository.cachedComments(wrong, 20, CommentSort.HOT) }.exceptionOrNull() is IllegalArgumentException)
         assertTrue(runCatching { repository.setLiked(wrong, "1", true) }.exceptionOrNull() is IllegalArgumentException)
@@ -150,18 +154,21 @@ class CommentRepositoryCacheOwnershipTest(private val platform: CommentPlatform)
                 }.exceptionOrNull() is IllegalArgumentException)
                 verifyNoInteractions(netease, bili)
             }
+            else -> error("unsupported platform in cache ownership test: $platform")
         }
     }
 
     private fun newRepository(): CommentRepository = when (platform) {
         CommentPlatform.NETEASE -> NeteaseCommentRepository(CommentMemoryCache()) { netease }
         CommentPlatform.BILIBILI -> BiliCommentRepository(CommentMemoryCache()) { bili }
+        else -> error("unsupported platform in cache ownership test: $platform")
     }
 
     private suspend fun setSession(session: String) {
         when (platform) {
             CommentPlatform.NETEASE -> `when`(netease.commentCacheSessionKey()).thenReturn(session)
             CommentPlatform.BILIBILI -> `when`(bili.commentCacheSessionKey()).thenReturn(session)
+            else -> error("unsupported platform in cache ownership test: $platform")
         }
     }
 
@@ -171,6 +178,7 @@ class CommentRepositoryCacheOwnershipTest(private val platform: CommentPlatform)
                 .thenReturn(neteasePage(id))
             CommentPlatform.BILIBILI -> `when`(bili.getVideoComments(123L, page, 20, 1))
                 .thenReturn(JSONObject("""{"code":0,"data":{"page":{"num":$page,"size":20,"count":1},"replies":[{"rpid":$id}]}}"""))
+            else -> error("unsupported platform in cache ownership test: $platform")
         }
     }
 
@@ -179,6 +187,6 @@ class CommentRepositoryCacheOwnershipTest(private val platform: CommentPlatform)
     companion object {
         @JvmStatic
         @Parameterized.Parameters(name = "{0}")
-        fun platforms() = CommentPlatform.entries.map { arrayOf(it) }
+        fun platforms() = listOf(CommentPlatform.NETEASE, CommentPlatform.BILIBILI).map { arrayOf(it) }
     }
 }

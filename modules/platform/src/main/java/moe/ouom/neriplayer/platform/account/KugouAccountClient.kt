@@ -30,7 +30,11 @@ internal data class KugouTrackRow(
     val artist: String,
     val album: String,
     val durationMs: Long,
-    val coverUrl: String?
+    val coverUrl: String?,
+    /** 服务端返回的排序位置（0 为最新最上，升序即最新在前）；缺字段时为 null */
+    val sortOrder: Int? = null,
+    /** 收藏时间（Unix 秒），sort 并列时按它降序（新收藏在前） */
+    val collectTime: Long = 0L
 )
 
 internal data class KugouProfileRow(
@@ -134,7 +138,7 @@ internal class KugouAccountClient(
                 if (readAsCollected) {
                     fetchCollectedTracks(session, gid.ifBlank { playlistId })
                 } else {
-                    fetchOwnTracks(session, playlistId)
+                    fetchOwnTracks(session, playlistId, favoriteFallback = meta?.isFavorite == true)
                 }
             } catch (error: KugouApiException) {
                 lastErrorHint = error.message
@@ -157,10 +161,18 @@ internal class KugouAccountClient(
             if (nickname.isBlank()) return@withContext null
             val pic = data.optString("pic").trim()
             val uid = data.optString("userid").trim().ifBlank { session.userid }
-            onCookiesUpdated(buildMap {
-                put("nickname", nickname)
-                if (pic.isNotBlank()) put("pic", pic)
-            })
+            // 资料没有变化时不要回写 cookie：避免状态流无意义地刷新导致界面反复重载资料
+            val currentCookies = cookieProvider()
+            val savedNickname = currentCookies.entries
+                .firstOrNull { it.key.equals("nickname", true) }?.value.orEmpty()
+            val savedPic = currentCookies.entries
+                .firstOrNull { it.key.equals("pic", true) }?.value.orEmpty()
+            if (savedNickname != nickname || savedPic != pic) {
+                onCookiesUpdated(buildMap {
+                    put("nickname", nickname)
+                    if (pic.isNotBlank()) put("pic", pic)
+                })
+            }
             KugouProfileRow(
                 id = uid,
                 nickname = nickname,
@@ -206,7 +218,11 @@ internal class KugouAccountClient(
         return collected.distinctBy { it.id }
     }
 
-    private fun fetchOwnTracks(session: Session, playlistId: String): List<KugouTrackRow> {
+    private fun fetchOwnTracks(
+        session: Session,
+        playlistId: String,
+        favoriteFallback: Boolean
+    ): List<KugouTrackRow> {
         val out = ArrayList<KugouTrackRow>()
         var page = 1
         while (page <= MAX_TRACK_PAGES) {
@@ -244,7 +260,7 @@ internal class KugouAccountClient(
             if (info == null || info.length() < TRACK_PAGE_SIZE || rows.isEmpty()) break
             page++
         }
-        return out
+        return KugouAccountParsing.sortOwnTracks(out, favoriteFallback = favoriteFallback)
     }
 
     private fun fetchCollectedTracks(session: Session, gid: String): List<KugouTrackRow> {
@@ -357,6 +373,23 @@ internal object KugouAccountParsing {
         return parseTrackArray(list)
     }
 
+    /**
+     * 修复歌单曲目顺序：`/v4/get_list_all_file` 的原始顺序是旧→新（最新收藏在最后）。
+     * 服务端为每首歌返回 `sort`（0 为最新最上，升序即最新在前），并列时按 `collecttime` 降序。
+     * 任一歌曲缺少 `sort` 时不做服务端排序；「我喜欢」兜底按原始顺序反转（最新在前）。
+     */
+    fun sortOwnTracks(rows: List<KugouTrackRow>, favoriteFallback: Boolean): List<KugouTrackRow> {
+        if (rows.isEmpty()) return rows
+        val allHaveSort = rows.all { it.sortOrder != null }
+        return when {
+            allHaveSort -> rows.sortedWith(
+                compareBy<KugouTrackRow> { it.sortOrder }.thenByDescending { it.collectTime }
+            )
+            favoriteFallback -> rows.asReversed()
+            else -> rows
+        }
+    }
+
     private fun parseTrackArray(list: JSONArray): List<KugouTrackRow> = buildList {
         for (i in 0 until list.length()) {
             list.optJSONObject(i)?.let(::parseTrack)?.let(::add)
@@ -390,13 +423,22 @@ internal object KugouAccountParsing {
         val cover = o.optString("cover")
             .ifBlank { trans?.optString("union_cover").orEmpty() }
             .ifBlank { o.optString("Image") }
+        val sortRaw = o.optString("sort").trim()
+        val sortOrder = if (o.has("sort") && sortRaw.isNotEmpty() && sortRaw != "null") {
+            sortRaw.toIntOrNull()
+        } else {
+            null
+        }
+        val collectTime = o.optString("collecttime").trim().toLongOrNull() ?: 0L
         return KugouTrackRow(
             hash = hash,
             name = title.ifBlank { fileTitle },
             artist = singers.joinToString("/"),
             album = cleanText(o.optString("albumname").ifBlank { o.optString("album_name") }).trim(),
             durationMs = durationMs,
-            coverUrl = normalizeCover(cover).takeIf { it.isNotBlank() }
+            coverUrl = normalizeCover(cover).takeIf { it.isNotBlank() },
+            sortOrder = sortOrder,
+            collectTime = collectTime
         )
     }
 

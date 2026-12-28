@@ -40,7 +40,8 @@ class AccountPlaylistApi(
     private val client: OkHttpClient,
     private val qqCookieRepo: GenericCookieAuthRepository?,
     private val kugouCookieRepo: GenericCookieAuthRepository? = null,
-    private val qishuiCookieRepo: GenericCookieAuthRepository? = null
+    private val qishuiCookieRepo: GenericCookieAuthRepository? = null,
+    private val kuwoCookieRepo: GenericCookieAuthRepository? = null
 ) {
     private val qishuiCarClient: QishuiCarClient? by lazy {
         qishuiCookieRepo?.let { repo ->
@@ -71,7 +72,9 @@ class AccountPlaylistApi(
         val artist: String,
         val album: String,
         val durationMs: Long,
-        val coverUrl: String?
+        val coverUrl: String?,
+        /** 平台原生文件 hash（酷狗为 32 位 hash，评论/取流要用） */
+        val platformHash: String? = null
     )
 
     /**
@@ -472,7 +475,8 @@ class AccountPlaylistApi(
                         .trim(),
                     durationMs = song.optInt("interval") * 1000L,
                     coverUrl = albumMid.takeIf { it.isNotEmpty() }
-                        ?.let { "https://y.qq.com/music/photo_new/T002R800x800M000$it.jpg" }
+                        ?.let { "https://y.qq.com/music/photo_new/T002R800x800M000$it.jpg" },
+                    platformHash = mid
                 )
             )
         }
@@ -487,7 +491,8 @@ class AccountPlaylistApi(
                 artist = row.artist,
                 album = row.album,
                 durationMs = row.durationMs,
-                coverUrl = row.coverUrl
+                coverUrl = row.coverUrl,
+                platformHash = row.hash
             )
         }
 
@@ -543,6 +548,190 @@ class AccountPlaylistApi(
         val nickname: String,
         val avatarUrl: String?
     )
+
+    /**
+     * QQ 音乐账号资料（昵称 / 头像）。
+     *
+     * 优先请求 `fcg_get_profile_homepage` 读取 `data.creator.nick` 与头像；
+     * 接口不可用（未登录 / 风控 / 字段变化）时回退到登录 cookie 中的昵称与头像，
+     * 最后用官方默认 QQ 头像兜底，保证账号卡片不再显示「资料暂不可用」。
+     */
+    suspend fun qqProfile(): QqProfile? {
+        val repo = qqCookieRepo ?: return null
+        val cookies = repo.getCookiesOnce()
+        val uin = qqUin(cookies)
+        val cookieNickname = qqCookieNickname(cookies, uin)
+        val cookieAvatar = qqCookieAvatar(cookies)
+        if (uin == null) {
+            val nickname = cookieNickname?.takeIf { it.isNotBlank() } ?: return null
+            return QqProfile(id = "", nickname = nickname, avatarUrl = cookieAvatar)
+        }
+        return withContext(Dispatchers.IO) {
+            val fromApi = fetchQqProfileHomepage(uin, cookieHeader(cookies))
+            val nickname = fromApi?.first?.takeIf { it.isNotBlank() }
+                ?: cookieNickname?.takeIf { it.isNotBlank() }
+                ?: "QQ $uin"
+            val avatar = fromApi?.second?.takeIf { it.isNotBlank() }
+                ?: cookieAvatar?.takeIf { it.isNotBlank() }
+                ?: "https://q1.qlogo.cn/g?b=qq&nk=$uin&s=100"
+            QqProfile(id = uin, nickname = nickname, avatarUrl = avatar)
+        }
+    }
+
+    data class QqProfile(
+        val id: String,
+        val nickname: String,
+        val avatarUrl: String?
+    )
+
+    /**
+     * 酷我账号资料（昵称 / 头像）：直接从登录 cookie 的
+     * `uname3`/`username`/`nickName` 与 `pic3`/`pic` 读取（兼容 `%uXXXX` 编码），
+     * 缺失时用基于 uid 的兜底昵称，保证账号卡片可展示。
+     */
+    suspend fun kuwoProfile(): KuwoProfile? {
+        val repo = kuwoCookieRepo ?: return null
+        return withContext(Dispatchers.IO) { parseKuwoProfile(repo.getCookiesOnce()) }
+    }
+
+    data class KuwoProfile(
+        val id: String,
+        val nickname: String,
+        val avatarUrl: String?
+    )
+
+    /** 从 QQ 登录 cookie 读取昵称（网页登录常见 `ptnick_<uin>` / `ptnick` / `nick`）。 */
+    internal fun qqCookieNickname(cookies: Map<String, String>, uin: String?): String? {
+        val keys = ArrayList<String>()
+        if (uin != null) {
+            keys += "ptnick_$uin"
+            keys += "ptnick_0$uin"
+        }
+        keys += "ptnick"
+        keys += "nick"
+        keys += "nickname"
+        keys += "qq_nickname"
+        return keys.firstNotNullOfOrNull { key ->
+            cookieValue(cookies, key)?.takeIf { it.isNotBlank() }
+        }
+    }
+
+    /** 从 QQ 登录 cookie 读取头像（`qqmusic_avatar` / `avatar` / `headpic`）。 */
+    internal fun qqCookieAvatar(cookies: Map<String, String>): String? =
+        listOf("qqmusic_avatar", "avatar", "headpic", "qzone_avatar")
+            .firstNotNullOfOrNull { key -> cookieValue(cookies, key)?.takeIf { it.isNotBlank() } }
+            ?.let(::normalizeProfileUrl)
+
+    /** 解析酷我 cookie 里的账号资料；纯函数便于单测。 */
+    internal fun parseKuwoProfile(cookies: Map<String, String>): KuwoProfile? {
+        val uid = listOf("userid", "uid", "kuwo_id")
+            .firstNotNullOfOrNull { key -> cookieValue(cookies, key)?.takeIf { it.isNotBlank() && it != "0" } }
+        val nickname = listOf("uname3", "username", "nickName", "nickname", "uname")
+            .firstNotNullOfOrNull { key ->
+                cookieValue(cookies, key)?.let(::decodeKuwoCookieValue)?.trim()?.takeIf { it.isNotBlank() }
+            }
+        val avatar = listOf("pic3", "pic", "avatar", "user_pic")
+            .firstNotNullOfOrNull { key ->
+                cookieValue(cookies, key)?.let(::decodeKuwoCookieValue)?.trim()?.takeIf { it.isNotBlank() }
+            }
+        if (uid == null && nickname == null && avatar == null) return null
+        val resolvedName = nickname ?: uid?.let { "酷我用户$it" } ?: return null
+        return KuwoProfile(
+            id = uid.orEmpty(),
+            nickname = resolvedName,
+            avatarUrl = avatar?.let(::normalizeProfileUrl)
+        )
+    }
+
+    private fun fetchQqProfileHomepage(uin: String, cookieString: String): Pair<String?, String?>? {
+        val url = "https://c.y.qq.com/rsc/fcgi-bin/fcg_get_profile_homepage.fcg".toHttpUrl().newBuilder()
+            .addQueryParameter("cid", "205360838")
+            .addQueryParameter("userid", uin)
+            .addQueryParameter("reqfrom", "1")
+            .addQueryParameter("g_tk", "5381")
+            .addQueryParameter("loginUin", uin)
+            .addQueryParameter("hostUin", "0")
+            .addQueryParameter("format", "json")
+            .addQueryParameter("inCharset", "utf8")
+            .addQueryParameter("outCharset", "utf-8")
+            .addQueryParameter("notice", "0")
+            .addQueryParameter("platform", "yqq.json")
+            .addQueryParameter("needNewCode", "0")
+            .build()
+        val request = Request.Builder()
+            .url(url)
+            .header("Referer", "https://y.qq.com/")
+            .header("User-Agent", QQ_MUSICU_UA)
+            .header("Cookie", cookieString)
+            .get()
+            .build()
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val root = parseJsonOrJsonp(response.body.string()) ?: return@use null
+                if (root.optInt("code", -1) != 0) return@use null
+                val creator = root.optJSONObject("data")?.optJSONObject("creator") ?: return@use null
+                val nickname = listOf("nick", "nickname", "name")
+                    .firstNotNullOfOrNull { key ->
+                        creator.optString(key).trim().takeIf { it.isNotBlank() && it != "null" }
+                    }
+                val avatar = listOf("headpic", "avatar", "avatarUrl", "logo")
+                    .firstNotNullOfOrNull { key ->
+                        creator.optString(key).trim().takeIf { it.isNotBlank() && it != "null" }
+                    }
+                    ?.let(::normalizeProfileUrl)
+                if (nickname == null && avatar == null) null else nickname to avatar
+            }
+        }.onFailure {
+            NPLogger.w("NERI-AccountPlaylist", "qq profile fetch failed: ${it.message}")
+        }.getOrNull()
+    }
+
+    private fun cookieValue(cookies: Map<String, String>, key: String): String? =
+        cookies.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value?.trim()
+
+    private fun normalizeProfileUrl(raw: String): String = raw.trim().let { url ->
+        when {
+            url.startsWith("//") -> "https:$url"
+            url.startsWith("http://") -> "https://${url.removePrefix("http://")}"
+            url.startsWith("https://") -> url
+            else -> url
+        }
+    }
+
+    /** 酷我 cookie 值可能是 `%uXXXX` 转义或多次 URL 编码，循环解码到稳定值。 */
+    internal fun decodeKuwoCookieValue(raw: String): String {
+        var text = decodeUnicodeEscapes(raw.trim())
+        repeat(2) {
+            val decoded = runCatching { java.net.URLDecoder.decode(text, "UTF-8") }.getOrNull()
+                ?: return text
+            if (decoded == text) return text
+            text = decodeUnicodeEscapes(decoded)
+        }
+        return text
+    }
+
+    private fun decodeUnicodeEscapes(raw: String): String {
+        if (!raw.contains("%u", ignoreCase = true)) return raw
+        val out = StringBuilder(raw.length)
+        var index = 0
+        while (index < raw.length) {
+            val isEscape = raw[index] == '%' && index + 5 < raw.length &&
+                (raw[index + 1] == 'u' || raw[index + 1] == 'U')
+            if (isEscape) {
+                val hex = raw.substring(index + 2, index + 6)
+                val code = hex.toIntOrNull(16)
+                if (code != null) {
+                    out.append(code.toChar())
+                    index += 6
+                    continue
+                }
+            }
+            out.append(raw[index])
+            index++
+        }
+        return out.toString()
+    }
 
     // ---------- QQ 公共工具 ----------
 
@@ -636,7 +825,8 @@ class AccountPlaylistApi(
                         artist = artist,
                         album = song.optString("albumname").trim(),
                         durationMs = song.optInt("interval") * 1000L,
-                        coverUrl = albumMid.takeIf { it.isNotBlank() }?.let { qqAlbumCover(it) }
+                        coverUrl = albumMid.takeIf { it.isNotBlank() }?.let { qqAlbumCover(it) },
+                        platformHash = mid
                     )
                 )
             }

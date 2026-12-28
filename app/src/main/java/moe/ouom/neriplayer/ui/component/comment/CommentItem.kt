@@ -77,6 +77,7 @@ private val CommentActionContentPadding = PaddingValues(horizontal = 14.dp, vert
  * @param likingIds 点赞在途的评论 id 集合, 用于楼中楼点赞按钮的加载态
  * @param onLikeReply 点击楼中楼点赞, 参数是该回复的评论 id
  * @param showReplyActions 是否显示回复和楼中楼入口，百科预览只保留点赞
+ * @param showReplyButton 是否显示单条评论的「回复」按钮，只读平台隐藏该入口但仍保留查看楼中楼
  */
 @Composable
 internal fun CommentItem(
@@ -95,6 +96,7 @@ internal fun CommentItem(
     likingIds: Set<String> = emptySet(),
     onLikeReply: (String) -> Unit = {},
     showReplyActions: Boolean = true,
+    showReplyButton: Boolean = true,
     onTimestampClick: (Long) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -108,7 +110,7 @@ internal fun CommentItem(
 
     CommentActionBox(
         comment, comment.id, replyEnabled, onReply, modifier.fillMaxWidth(),
-        showReplyAction = showReplyActions
+        showReplyAction = showReplyActions && showReplyButton
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -199,7 +201,7 @@ internal fun CommentItem(
                             isLiking = reply.id in likingIds,
                             likeEnabled = likeEnabled && !offlineMode,
                             onLike = { onLikeReply(reply.id) },
-                            showReplyAction = showReplyActions,
+                            showReplyAction = showReplyActions && showReplyButton,
                             onTimestampClick = onTimestampClick
                         )
                     }
@@ -208,7 +210,9 @@ internal fun CommentItem(
                     // 「回复 / N 条回复」与「点赞」相邻靠右成组: 左侧留白, 两者固定间隔 8dp (真机反馈 #2)
                     Spacer(Modifier.weight(1f))
                     if (showReplyActions) {
-                        if ((comment.replyCount ?: 0L) > 0L || comment.previewReplies.isNotEmpty() || hasReplyThread) {
+                        val hasReplies = (comment.replyCount ?: 0L) > 0L ||
+                            comment.previewReplies.isNotEmpty() || hasReplyThread
+                        if (hasReplies) {
                             // 外框与点赞按钮保持一致: 原来没有底色, 看起来不像可点的按钮
                             HapticTextButton(
                                 onClick = onToggleReplies,
@@ -227,7 +231,7 @@ internal fun CommentItem(
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
-                        } else {
+                        } else if (showReplyButton) {
                             HapticTextButton(
                                 onClick = { onReply(CommentReplyTarget(comment.id, comment.id, username)) },
                                 enabled = replyEnabled,
@@ -241,7 +245,7 @@ internal fun CommentItem(
                                 Text(stringResource(AppR.string.comment_reply), style = MaterialTheme.typography.labelLarge)
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
+                        if (hasReplies || showReplyButton) Spacer(Modifier.width(8.dp))
                     }
                     HapticTextButton(
                         onClick = onLike,

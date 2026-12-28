@@ -239,6 +239,8 @@ internal class CommentViewModel : ViewModel() {
      */
     fun toggleLike(commentId: String) {
         val source = activeSource ?: return
+        // QQ / 酷狗 / 酷我只支持查看评论，界面已禁用点赞入口，这里再兜底拦截
+        if (!source.platform.supportsCommentWrite) return
         val current = _uiState.value
         if (current.status != CommentListStatus.SUCCESS || current.isRefreshing || current.isCheckingCache || current.isSending ||
             current.isLoadingMore || current.pendingSort != null) return
@@ -418,6 +420,7 @@ internal class CommentViewModel : ViewModel() {
      */
     fun sendComment() {
         val source = activeSource ?: return
+        if (!source.platform.supportsCommentWrite) return
         val current = _uiState.value
         val content = current.draft.trim()
         if (current.isSending || current.isRefreshing || current.isCheckingCache || current.isLoadingMore ||

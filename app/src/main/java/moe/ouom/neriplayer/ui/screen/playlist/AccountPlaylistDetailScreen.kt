@@ -149,7 +149,8 @@ internal fun AccountPlaylistDetailScreen(
             durationMs = song.durationMs,
             coverUrl = song.coverUrl,
             channelId = channelId,
-            audioId = song.audioId
+            audioId = song.audioId,
+            platformHash = song.platformHash
         )
     }
     val listState = rememberLazyListState()

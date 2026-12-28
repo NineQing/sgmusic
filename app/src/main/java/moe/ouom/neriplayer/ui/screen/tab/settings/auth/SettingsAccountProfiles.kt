@@ -93,12 +93,17 @@ internal fun rememberSettingsAccountProfile(
     isActive: Boolean,
     loadProfile: suspend () -> SettingsAccountProfile?
 ): SettingsAccountProfileState {
-    var state by remember(request) { mutableStateOf(SettingsAccountProfileState()) }
-    var loaded by remember(request) { mutableStateOf(false) }
-    var activeLoad by remember(request) { mutableStateOf<Any?>(null) }
+    // savedAt 只用于界面文案；资料加载只由「是否已保存授权 + 授权内容」驱动，
+    // 避免平台回写昵称/头像等资料 cookie 时 savedAt 变化导致反复重载甚至闪烁。
+    val requestKey = remember(request.hasSavedAuthorization, request.authorizationIdentity) {
+        request.copy(savedAt = 0L)
+    }
+    var state by remember(requestKey) { mutableStateOf(SettingsAccountProfileState()) }
+    var loaded by remember(requestKey) { mutableStateOf(false) }
+    var activeLoad by remember(requestKey) { mutableStateOf<Any?>(null) }
     val currentLoader by rememberUpdatedState(loadProfile)
 
-    LaunchedEffect(request, isActive) {
+    LaunchedEffect(requestKey, isActive) {
         if (!isActive || !request.hasSavedAuthorization) {
             activeLoad = null
             state = state.copy(loading = false)
@@ -169,6 +174,30 @@ internal suspend fun loadKugouAccountProfile(
         val profile = AppContainer.accountPlaylistApi.kugouProfile() ?: return@withContext null
         currentCoroutineContext().ensureActive()
         if (!authorization.matches(AppContainer.kugouCookieRepo.getCookiesOnce())) return@withContext null
+        settingsAccountProfile(profile.nickname, profile.avatarUrl.orEmpty())
+    }
+
+/** QQ 音乐账号资料（fcg_get_profile_homepage + 登录 cookie 兜底 + 默认 QQ 头像）。 */
+internal suspend fun loadQqAccountProfile(
+    authorization: SettingsAccountAuthorizationSnapshot
+): SettingsAccountProfile? =
+    withContext(Dispatchers.IO) {
+        if (!authorization.matches(AppContainer.qqCookieRepo.getCookiesOnce())) return@withContext null
+        val profile = AppContainer.accountPlaylistApi.qqProfile() ?: return@withContext null
+        currentCoroutineContext().ensureActive()
+        if (!authorization.matches(AppContainer.qqCookieRepo.getCookiesOnce())) return@withContext null
+        settingsAccountProfile(profile.nickname, profile.avatarUrl.orEmpty())
+    }
+
+/** 酷我账号资料（登录 cookie 中的昵称 / 头像，已按酷我编码规则解码）。 */
+internal suspend fun loadKuwoAccountProfile(
+    authorization: SettingsAccountAuthorizationSnapshot
+): SettingsAccountProfile? =
+    withContext(Dispatchers.IO) {
+        if (!authorization.matches(AppContainer.kuwoCookieRepo.getCookiesOnce())) return@withContext null
+        val profile = AppContainer.accountPlaylistApi.kuwoProfile() ?: return@withContext null
+        currentCoroutineContext().ensureActive()
+        if (!authorization.matches(AppContainer.kuwoCookieRepo.getCookiesOnce())) return@withContext null
         settingsAccountProfile(profile.nickname, profile.avatarUrl.orEmpty())
     }
 

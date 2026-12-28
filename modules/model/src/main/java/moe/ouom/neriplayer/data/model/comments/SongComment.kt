@@ -41,11 +41,14 @@ data class CommentReplyTarget(
 )
 
 /**
- * 各平台单条评论正文的长度上限: 网易云 140, Bilibili 1000。
+ * 各平台单条评论正文的长度上限: 网易云 140, Bilibili 1000, QQ 140。
  *
  * 发送前用它校验草稿长度, 超出上限的提交在本地就会被拦下。
+ * 酷狗 / 酷我目前只支持查看评论, 不提供发送入口。
  */
 fun CommentPlatform.commentLengthLimit(): Int = when (this) {
     CommentPlatform.NETEASE -> 140
     CommentPlatform.BILIBILI -> 1000
+    CommentPlatform.QQ -> 140
+    CommentPlatform.KUGOU, CommentPlatform.KUWO -> 300
 }

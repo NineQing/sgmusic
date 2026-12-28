@@ -8,5 +8,17 @@ package moe.ouom.neriplayer.data.model.comments
  */
 enum class CommentPlatform {
     NETEASE,
-    BILIBILI
+    BILIBILI,
+    QQ,
+    KUGOU,
+    KUWO;
+
+    /**
+     * 当前应用内是否支持点赞 / 回复 / 发送评论。
+     *
+     * QQ / 酷狗 / 酷我目前只接入了匿名的评论读取接口，写操作尚未验证，
+     * 因此仅支持查看评论；界面据此隐藏输入框并禁用点赞与回复入口。
+     */
+    val supportsCommentWrite: Boolean
+        get() = this == NETEASE || this == BILIBILI
 }

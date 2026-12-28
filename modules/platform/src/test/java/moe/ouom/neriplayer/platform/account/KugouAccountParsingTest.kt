@@ -75,4 +75,59 @@ class KugouAccountParsingTest {
         assertEquals("有一种悲伤 - Live", title)
         assertEquals(listOf("A-Lin"), artists)
     }
+
+    @Test
+    fun `own tracks parse sort and collecttime fields`() {
+        val root = JSONObject(
+            """{"status":1,"data":{"info":[
+              {"hash":"AAA1","name":"新歌 - 歌手.mp3","sort":0,"collecttime":1700000000},
+              {"hash":"BBB2","name":"旧歌 - 歌手.mp3","sort":"5","collecttime":"1600000000"}
+            ]}}"""
+        )
+        val tracks = KugouAccountParsing.parseOwnTracks(root)
+        assertEquals(0, tracks[0].sortOrder)
+        assertEquals(1_700_000_000L, tracks[0].collectTime)
+        assertEquals(5, tracks[1].sortOrder)
+        assertEquals(1_600_000_000L, tracks[1].collectTime)
+    }
+
+    @Test
+    fun `sortOwnTracks orders by sort ascending then collecttime descending`() {
+        fun row(hash: String, sort: Int?, collect: Long = 0L) = KugouTrackRow(
+            hash = hash,
+            name = hash,
+            artist = "",
+            album = "",
+            durationMs = 0L,
+            coverUrl = null,
+            sortOrder = sort,
+            collectTime = collect
+        )
+        val rows = listOf(
+            row("old", sort = 2, collect = 100L),
+            row("newest", sort = 0, collect = 200L),
+            row("tie-old", sort = 1, collect = 100L),
+            row("tie-new", sort = 1, collect = 300L)
+        )
+        val sorted = KugouAccountParsing.sortOwnTracks(rows, favoriteFallback = true)
+        assertEquals(listOf("newest", "tie-new", "tie-old", "old"), sorted.map { it.hash })
+    }
+
+    @Test
+    fun `sortOwnTracks falls back to reverse for favorite when sort is missing`() {
+        fun row(hash: String, sort: Int? = null) = KugouTrackRow(
+            hash = hash, name = hash, artist = "", album = "",
+            durationMs = 0L, coverUrl = null, sortOrder = sort
+        )
+        val rows = listOf(row("oldest"), row("middle"), row("newest"))
+        assertEquals(
+            listOf("newest", "middle", "oldest"),
+            KugouAccountParsing.sortOwnTracks(rows, favoriteFallback = true).map { it.hash }
+        )
+        // 普通自建歌单缺 sort 时保持原始顺序，不做猜测性排序
+        assertEquals(
+            listOf("oldest", "middle", "newest"),
+            KugouAccountParsing.sortOwnTracks(rows, favoriteFallback = false).map { it.hash }
+        )
+    }
 }

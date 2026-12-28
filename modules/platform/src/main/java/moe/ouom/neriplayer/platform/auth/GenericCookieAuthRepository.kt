@@ -158,6 +158,9 @@ class GenericCookieAuthRepository(
     fun mergeCookies(newCookies: Map<String, String>, savedAt: Long = System.currentTimeMillis()) =
         synchronized(writeLock) {
             val merged = _bundleFlow.value.cookies + newCookies
+            // 内容没有变化时不要刷新 savedAt / 状态流：否则资料回写（如酷狗昵称头像）
+            // 会让设置页的授权快照持续变化，触发资料重复加载甚至无限循环。
+            if (normalizer(merged) == _bundleFlow.value.cookies) return@synchronized
             saveCookies(merged, savedAt)
         }
 

@@ -145,7 +145,10 @@ import moe.ouom.neriplayer.platform.comments.CommentMemoryCache
 import moe.ouom.neriplayer.data.model.comments.CommentPlatform
 import moe.ouom.neriplayer.platform.comments.repository.CommentRepository
 import moe.ouom.neriplayer.platform.comments.repository.BiliCommentRepository
+import moe.ouom.neriplayer.platform.comments.repository.KugouCommentRepository
+import moe.ouom.neriplayer.platform.comments.repository.KuwoCommentRepository
 import moe.ouom.neriplayer.platform.comments.repository.NeteaseCommentRepository
+import moe.ouom.neriplayer.platform.comments.repository.QqCommentRepository
 import moe.ouom.neriplayer.network.proxy.DynamicProxySelector
 import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
@@ -514,10 +517,16 @@ object AppContainer {
     private val commentCache = CommentMemoryCache()
     private val neteaseComments = NeteaseCommentRepository(commentCache) { neteaseClient }
     private val biliComments = BiliCommentRepository(commentCache) { biliClient }
+    private val qqComments = QqCommentRepository(commentCache, sharedOkHttpClient)
+    private val kugouComments = KugouCommentRepository(commentCache, sharedOkHttpClient)
+    private val kuwoComments = KuwoCommentRepository(commentCache, sharedOkHttpClient)
 
     internal fun commentRepositoryFor(platform: CommentPlatform): CommentRepository = when (platform) {
         CommentPlatform.NETEASE -> neteaseComments
         CommentPlatform.BILIBILI -> biliComments
+        CommentPlatform.QQ -> qqComments
+        CommentPlatform.KUGOU -> kugouComments
+        CommentPlatform.KUWO -> kuwoComments
     }
     internal val biliSponsorBlockRepository by lazy { BiliSponsorBlockRepository(sharedOkHttpClient) }
     internal val biliVideoSkipRepository by lazy { BiliVideoSkipRepositoryProvider.getInstance(application) }
@@ -702,7 +711,8 @@ object AppContainer {
             client = sharedOkHttpClient,
             qqCookieRepo = qqCookieRepo,
             kugouCookieRepo = kugouCookieRepo,
-            qishuiCookieRepo = qishuiCookieRepo
+            qishuiCookieRepo = qishuiCookieRepo,
+            kuwoCookieRepo = kuwoCookieRepo
         )
     }
     // 音源音质检测：用独立 QuickJS 实例探测，不影响播放链路

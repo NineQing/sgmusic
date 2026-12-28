@@ -109,6 +109,12 @@ internal fun SettingsLoginExpandedContent(
     val kugouAuthorization = remember(kugouBundle.cookies) {
         SettingsAccountAuthorizationSnapshot(kugouBundle.cookies)
     }
+    val qqAuthorization = remember(qqBundle.cookies) {
+        SettingsAccountAuthorizationSnapshot(qqBundle.cookies)
+    }
+    val kuwoAuthorization = remember(kuwoBundle.cookies) {
+        SettingsAccountAuthorizationSnapshot(kuwoBundle.cookies)
+    }
     val qishuiAuthorization = remember(qishuiBundle.cookies) {
         SettingsAccountAuthorizationSnapshot(qishuiBundle.cookies)
     }
@@ -128,6 +134,14 @@ internal fun SettingsLoginExpandedContent(
         request = SettingsAccountProfileRequest(kugouHasSaved, kugouBundle.savedAt, kugouAuthorization.identity),
         isActive = isActive
     ) { loadKugouAccountProfile(kugouAuthorization) }
+    val qqProfile = rememberSettingsAccountProfile(
+        request = SettingsAccountProfileRequest(qqHasSaved, qqBundle.savedAt, qqAuthorization.identity),
+        isActive = isActive
+    ) { loadQqAccountProfile(qqAuthorization) }
+    val kuwoProfile = rememberSettingsAccountProfile(
+        request = SettingsAccountProfileRequest(kuwoHasSaved, kuwoBundle.savedAt, kuwoAuthorization.identity),
+        isActive = isActive
+    ) { loadKuwoAccountProfile(kuwoAuthorization) }
     val qishuiProfile = rememberSettingsAccountProfile(
         request = SettingsAccountProfileRequest(qishuiHasSaved, qishuiBundle.savedAt, qishuiAuthorization.identity),
         isActive = isActive
@@ -170,7 +184,9 @@ internal fun SettingsLoginExpandedContent(
                     platform = SettingsAccountPlatform.QqMusic,
                     hasSavedAuthorization = qqHasSaved,
                     authorizationComplete = qqHasSaved,
-                    savedAtLabel = accountSavedAtText(qqBundle.savedAt)
+                    savedAtLabel = accountSavedAtText(qqBundle.savedAt),
+                    profile = qqProfile.profile,
+                    profileLoading = qqProfile.loading
                 ),
                 SettingsAccountCardUiState(
                     platform = SettingsAccountPlatform.Kugou,
@@ -184,7 +200,9 @@ internal fun SettingsLoginExpandedContent(
                     platform = SettingsAccountPlatform.Kuwo,
                     hasSavedAuthorization = kuwoHasSaved,
                     authorizationComplete = kuwoHasSaved,
-                    savedAtLabel = accountSavedAtText(kuwoBundle.savedAt)
+                    savedAtLabel = accountSavedAtText(kuwoBundle.savedAt),
+                    profile = kuwoProfile.profile,
+                    profileLoading = kuwoProfile.loading
                 ),
                 SettingsAccountCardUiState(
                     platform = SettingsAccountPlatform.Qishui,

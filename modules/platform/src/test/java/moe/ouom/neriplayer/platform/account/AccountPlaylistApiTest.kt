@@ -147,4 +147,62 @@ class AccountPlaylistApiTest {
         assertEquals("专辑歌", songs[0].name)
         assertEquals("专辑丙", songs[0].album)
     }
+
+    @Test
+    fun `kuwo profile parsed from plain and encoded cookies`() {
+        val plain = api.parseKuwoProfile(
+            mapOf(
+                "userid" to "12345",
+                "uname3" to "%u5F20%u4E09",
+                "pic3" to "http://img4.kuwo.cn/star/userhead/1/2.jpg"
+            )
+        )
+        assertEquals("12345", plain?.id)
+        assertEquals("张三", plain?.nickname)
+        assertEquals("https://img4.kuwo.cn/star/userhead/1/2.jpg", plain?.avatarUrl)
+
+        // 多次 URL 编码 + %uXXXX 组合
+        val encoded = api.parseKuwoProfile(
+            mapOf(
+                "uid" to "88",
+                "nickName" to "%25u674E%25u56DB",
+                "avatar" to "//img4.kuwo.cn/avatar.jpg"
+            )
+        )
+        assertEquals("李四", encoded?.nickname)
+        assertEquals("https://img4.kuwo.cn/avatar.jpg", encoded?.avatarUrl)
+
+        // 只有 uid 时用兜底昵称, 保证账号卡片不空白
+        val fallback = api.parseKuwoProfile(mapOf("userid" to "777"))
+        assertEquals("777", fallback?.id)
+        assertEquals("酷我用户777", fallback?.nickname)
+        assertNull(fallback?.avatarUrl)
+
+        // 无任何可用字段时返回 null
+        assertNull(api.parseKuwoProfile(emptyMap()))
+        assertNull(api.parseKuwoProfile(mapOf("userid" to "0", "uname" to "   ")))
+    }
+
+    @Test
+    fun `decode kuwo cookie value handles unicode escapes and url encoding`() {
+        assertEquals("张三", api.decodeKuwoCookieValue("%u5F20%u4E09"))
+        assertEquals("张三", api.decodeKuwoCookieValue("%25u5F20%25u4E09"))
+        assertEquals("张三", api.decodeKuwoCookieValue("%E5%BC%A0%E4%B8%89"))
+        assertEquals("plain", api.decodeKuwoCookieValue(" plain "))
+        // 非法百分号序列不抛异常
+        assertEquals("%E5%ZZ", api.decodeKuwoCookieValue("%E5%ZZ"))
+    }
+
+    @Test
+    fun `qq profile nick and avatar read from cookie fallbacks`() {
+        val cookies = mapOf(
+            "uin" to "o0012345",
+            "ptnick_12345" to "小明",
+            "qqmusic_avatar" to "http://thirdqq.qlogo.cn/g?b=qq&nk=12345&s=100"
+        )
+        assertEquals("小明", api.qqCookieNickname(cookies, "12345"))
+        assertEquals("https://thirdqq.qlogo.cn/g?b=qq&nk=12345&s=100", api.qqCookieAvatar(cookies))
+        assertNull(api.qqCookieNickname(mapOf("uin" to "0012345"), "12345"))
+        assertNull(api.qqCookieAvatar(emptyMap()))
+    }
 }

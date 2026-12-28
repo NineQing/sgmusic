@@ -8,7 +8,10 @@ enum class CommentSort {
     companion object {
         fun supportedBy(platform: CommentPlatform): List<CommentSort> = when (platform) {
             CommentPlatform.NETEASE -> entries
-            CommentPlatform.BILIBILI -> listOf(HOT, NEWEST)
+            CommentPlatform.BILIBILI,
+            CommentPlatform.QQ,
+            CommentPlatform.KUGOU,
+            CommentPlatform.KUWO -> listOf(HOT, NEWEST)
         }
     }
 }

@@ -774,9 +774,9 @@ internal fun QqMusicPlaylistList(
                             supportingContent = {
                                 Text(
                                     if (errorHint != null) {
-                                        "$errorHint\n请到 设置 → 账号与登录 退出后重新扫码登录"
+                                        "$errorHint\n请到 设置 → 第三方平台登录 退出后重新扫码登录"
                                     } else {
-                                        "暂时无法拉取个人资料，请到 设置 → 账号与登录 重新扫码登录"
+                                        "暂时无法拉取个人资料，请到 设置 → 第三方平台登录 重新扫码登录"
                                     },
                                     color = MaterialTheme.colorScheme.onErrorContainer
                                 )

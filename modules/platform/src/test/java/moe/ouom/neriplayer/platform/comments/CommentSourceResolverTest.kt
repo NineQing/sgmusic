@@ -47,7 +47,8 @@ class CommentSourceResolverTest {
         audioId: String? = null,
         subAudioId: String? = null,
         mediaUri: String? = null,
-        streamUrl: String? = null
+        streamUrl: String? = null,
+        platformHash: String? = null
     ) = SongItem(
         id = id,
         name = "song",
@@ -60,7 +61,8 @@ class CommentSourceResolverTest {
         channelId = channelId,
         audioId = audioId,
         subAudioId = subAudioId,
-        streamUrl = streamUrl
+        streamUrl = streamUrl,
+        platformHash = platformHash
     )
 
     /**
@@ -259,5 +261,89 @@ class CommentSourceResolverTest {
 
         assertEquals("NETEASE:123", netease?.key)
         assertEquals("BILIBILI:123", bili?.key)
+    }
+
+    /**
+     * QQ 音乐: audioId 为 songmid 时用稳定歌曲 id 作为资源 id, secondaryId 存放 songmid;
+     * 已知数字 songId 时直接作为资源 id; 各音源别名(qq/tx/qqmusic)均识别。
+     */
+    @Test
+    fun `qq song resolves to qq comments with songmid as secondary id`() {
+        val mid = resolveCommentSource(
+            song(
+                id = 9001L,
+                channelId = "qq",
+                audioId = "0039MnYb0qxYhV",
+                platformHash = "0039MnYb0qxYhV"
+            )
+        )
+        assertEquals(CommentPlatform.QQ, mid?.platform)
+        assertEquals(9001L, mid?.resourceId)
+        assertEquals("0039MnYb0qxYhV", mid?.secondaryId)
+        assertNull(mid?.subResourceId)
+
+        val numeric = resolveCommentSource(
+            song(id = 9002L, channelId = "tx", audioId = "97773")
+        )
+        assertEquals(CommentPlatform.QQ, numeric?.platform)
+        assertEquals(97773L, numeric?.resourceId)
+        assertNull(numeric?.secondaryId)
+
+        assertEquals(
+            CommentPlatform.QQ,
+            resolveCommentSource(song(id = 9003L, channelId = "QQMusic", audioId = "004AbCdE"))?.platform
+        )
+        assertNull(resolveCommentSource(song(id = 9004L, channelId = "qq", audioId = "  ")))
+    }
+
+    /**
+     * 酷狗: audioId 为数字 audio_id 且带 hash 时资源 id 取 audio_id, secondaryId 为 hash;
+     * 仅有 hash(audioId 为 32 位 hex 或来自账号歌单 platformHash) 时退回歌曲 id。
+     */
+    @Test
+    fun `kugou song resolves to kugou comments with audio id and hash`() {
+        val hash = "ABCDEF0123456789ABCDEF0123456789"
+        val byAudioId = resolveCommentSource(
+            song(id = 8001L, channelId = "kugou", audioId = "20505418", platformHash = hash)
+        )
+        assertEquals(CommentPlatform.KUGOU, byAudioId?.platform)
+        assertEquals(20505418L, byAudioId?.resourceId)
+        assertEquals(hash.lowercase(), byAudioId?.secondaryId)
+        assertEquals(20505418L, byAudioId?.subResourceId)
+
+        val hashAsAudioId = resolveCommentSource(
+            song(id = 8002L, channelId = "kg", audioId = hash)
+        )
+        assertEquals(CommentPlatform.KUGOU, hashAsAudioId?.platform)
+        assertEquals(8002L, hashAsAudioId?.resourceId)
+        assertEquals(hash.lowercase(), hashAsAudioId?.secondaryId)
+        assertNull(hashAsAudioId?.subResourceId)
+
+        val onlyHash = resolveCommentSource(
+            song(id = 8003L, channelId = "kugou", audioId = null, platformHash = hash.lowercase())
+        )
+        assertEquals(8003L, onlyHash?.resourceId)
+        assertEquals(hash.lowercase(), onlyHash?.secondaryId)
+
+        assertNull(resolveCommentSource(song(id = 8004L, channelId = "kugou", audioId = "20505418")))
+        assertNull(resolveCommentSource(song(id = 8005L, channelId = "kugou", audioId = "not-a-hash")))
+    }
+
+    /**
+     * 酷我: 资源 id 取 rid(audioId), 缺失或非法时退回歌曲 id; 音源别名 kw/kuwo 均识别。
+     */
+    @Test
+    fun `kuwo song resolves to kuwo comments by rid`() {
+        val byRid = resolveCommentSource(song(id = 7001L, channelId = "kw", audioId = "1234567"))
+        assertEquals(CommentPlatform.KUWO, byRid?.platform)
+        assertEquals(1234567L, byRid?.resourceId)
+        assertNull(byRid?.secondaryId)
+
+        val alias = resolveCommentSource(song(id = 7002L, channelId = "kuwo", audioId = "7654321"))
+        assertEquals(CommentPlatform.KUWO, alias?.platform)
+        assertEquals(7654321L, alias?.resourceId)
+
+        val fallback = resolveCommentSource(song(id = 7003L, channelId = "kw", audioId = "  "))
+        assertEquals(7003L, fallback?.resourceId)
     }
 }
