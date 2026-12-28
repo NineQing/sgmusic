@@ -57,6 +57,7 @@ private data class LxScriptDocument(
 class FileLxSourceStore(
     context: Context,
     private val file: File = File(context.applicationContext.filesDir, FILE_NAME),
+    private val onChanged: (() -> Unit)? = null
 ) : LxSourceStore {
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -85,6 +86,7 @@ class FileLxSourceStore(
                 writeLocked(readLocked().filterNot { it.id == item.id } + doc)
             }
         }
+        onChanged?.invoke()
     }
 
     override suspend fun saveAll(items: List<LxSourceItem>) {
@@ -93,6 +95,7 @@ class FileLxSourceStore(
                 writeLocked(items.map { LxScriptDocument(it.id, it.name, it.scriptText, it.enabled, it.state.name, it.error, it.remark) })
             }
         }
+        onChanged?.invoke()
     }
 
     override suspend fun remove(id: String) {
@@ -101,6 +104,7 @@ class FileLxSourceStore(
                 writeLocked(readLocked().filterNot { it.id == id })
             }
         }
+        onChanged?.invoke()
     }
 
     /** 调用方需已持 mutex。剥 BOM：外部写入的 JSON 可能带 UTF-8 BOM，不能因它整库回退为空。 */

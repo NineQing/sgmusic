@@ -18,6 +18,8 @@ import moe.ouom.neriplayer.data.sync.policy.copyWithNormalizedMembershipTokens
 import moe.ouom.neriplayer.data.sync.policy.hasResolvableSyncIdentity
 import moe.ouom.neriplayer.data.sync.policy.sanitizeCoverUrlForSync
 import moe.ouom.neriplayer.data.sync.policy.sanitizeCoverUrlsForSync
+import moe.ouom.neriplayer.data.sync.extra.sanitizeSyncedLxScripts
+import moe.ouom.neriplayer.data.sync.extra.sanitizeSyncedSettings
 
 class SyncDataSanitizer(private val host: SyncSanitizationHost) {
     fun sanitize(data: SyncData): SyncData {
@@ -48,7 +50,9 @@ class SyncDataSanitizer(private val host: SyncSanitizationHost) {
             },
             biliVideoSkipRules = SyncBiliVideoSkipMergePolicy.sanitize(data.biliVideoSkipRules),
             lyricOverrides = data.lyricOverrides.mapNotNull { sanitizeSyncSong(it) }
-                .filter { it.lyricSyncRevision > 0L }
+                .filter { it.lyricSyncRevision > 0L },
+            settingsPreferences = sanitizeSyncedSettings(data.settingsPreferences),
+            lxScripts = sanitizeSyncedLxScripts(data.lxScripts)
         )
     }
 

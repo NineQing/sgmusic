@@ -46,6 +46,7 @@ import moe.ouom.neriplayer.ksp.annotations.SettingUiType
 import moe.ouom.neriplayer.ksp.annotations.SettingValueType
 import moe.ouom.neriplayer.ksp.annotations.autoFloatSetting
 import moe.ouom.neriplayer.ksp.annotations.autoIntSetting
+import moe.ouom.neriplayer.ksp.annotations.autoLongSetting
 import moe.ouom.neriplayer.ksp.annotations.autoSetting
 import moe.ouom.neriplayer.ksp.annotations.autoSettingsSection
 import moe.ouom.neriplayer.ksp.annotations.autoStringSetting
@@ -1682,6 +1683,21 @@ object AutoSettingsSchema {
         )
 
         @AutoSetting(
+            key = "car_bluetooth_lyric_lead_ms",
+            type = SettingValueType.Long,
+            defaultLong = 0L,
+            order = 22,
+            ui = SettingUiType.Custom,
+            access = SettingAccessMode.KeyOnly
+        )
+        val carBluetoothLyricLeadMs = autoLongSetting(
+            key = "car_bluetooth_lyric_lead_ms",
+            defaultValue = 0L,
+            titleRes = CoreCommonR.string.settings_car_bluetooth_lyric_lead,
+            descriptionRes = CoreCommonR.string.settings_car_bluetooth_lyric_lead_desc
+        )
+
+        @AutoSetting(
             key = "cloud_music_lyric_default_offset_ms",
             type = SettingValueType.Long,
             defaultLong = DEFAULT_CLOUD_MUSIC_LYRIC_OFFSET_MS,
@@ -2043,6 +2059,32 @@ object AutoSettingsSchema {
             titleRes = CoreCommonR.string.github_sync_silent_failure,
             descriptionRes = CoreCommonR.string.github_sync_silent_failure_desc,
             icon = AutoSettingIcon.Error
+        )
+
+        @AutoSetting(
+            key = "sync_settings_preferences_enabled",
+            type = SettingValueType.Boolean,
+            defaultBoolean = true,
+            order = 20,
+            ui = SettingUiType.Switch
+        )
+        val syncSettingsPreferencesEnabled = autoSetting(
+            titleRes = CoreCommonR.string.settings_sync_preferences_enabled,
+            descriptionRes = CoreCommonR.string.settings_sync_preferences_enabled_desc,
+            icon = AutoSettingIcon.Sync
+        )
+
+        @AutoSetting(
+            key = "sync_lx_scripts_enabled",
+            type = SettingValueType.Boolean,
+            defaultBoolean = false,
+            order = 30,
+            ui = SettingUiType.Switch
+        )
+        val syncLxScriptsEnabled = autoSetting(
+            titleRes = CoreCommonR.string.settings_sync_lx_scripts_enabled,
+            descriptionRes = CoreCommonR.string.settings_sync_lx_scripts_enabled_desc,
+            icon = AutoSettingIcon.Sync
         )
     }
 

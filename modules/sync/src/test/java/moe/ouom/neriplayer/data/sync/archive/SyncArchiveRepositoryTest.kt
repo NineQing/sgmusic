@@ -1,5 +1,7 @@
 package moe.ouom.neriplayer.data.sync.archive
 
+import moe.ouom.neriplayer.data.sync.archive.v4.SyncArchiveV4Format
+
 import kotlinx.coroutines.runBlocking
 import moe.ouom.neriplayer.data.model.sync.SyncData
 import moe.ouom.neriplayer.data.model.sync.SyncPlaylist
@@ -101,7 +103,7 @@ class SyncArchiveRepositoryTest {
             recentPlays = listOf(SyncRecentPlay(songId = 42, song = song))))
         val repository = SyncArchiveRepository(temporary.newFolder())
         repository.prepare(input).use { archive ->
-            assertEquals(4, SyncArchiveRepository.protocolVersion(archive.content))
+            assertEquals(SyncArchiveV4Format.PROTOCOL, SyncArchiveRepository.protocolVersion(archive.content))
             assertTrue(SyncArchiveRepository.originalManifest(archive.content).chunkCount > 1)
             val remote = archive.objects.associate { it.path to it.content }
             val reader = SyncArchiveRepository(temporary.newFolder())
@@ -179,7 +181,7 @@ class SyncArchiveRepositoryTest {
 
     @Test fun aForgedRecordLengthFailsBeforeAllocatingItsClaimedPayload() = runBlocking {
         val cacheDirectory = temporary.newFolder()
-        val raw = byteArrayOf(8, 4, 0, 0, 0)
+        val raw = byteArrayOf(8, SyncArchiveV4Format.PROTOCOL.toByte(), 0, 0, 0)
         val ref = SyncArchiveCache(cacheDirectory).store(raw, false)
         val manifest = SyncArchiveManifest(3, SyncData(lastModified = 0), ref, 1, raw.size.toLong(), 1)
         val result = SyncArchiveRepository(cacheDirectory).read(SyncArchiveCodec.manifest(manifest)) {

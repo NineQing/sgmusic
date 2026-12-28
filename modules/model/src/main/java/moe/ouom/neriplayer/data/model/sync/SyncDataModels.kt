@@ -32,7 +32,9 @@ data class SyncData(
     @ProtoNumber(16) val localPlaylistPlaybackBuckets: List<SyncLocalPlaylistPlaybackBucket> = emptyList(),
     @ProtoNumber(17) val biliVideoSkipRules: List<SyncBiliVideoSkipRule> = emptyList(),
     @ProtoNumber(18) val lyricOverrides: List<SyncSong> = emptyList(),
-    @ProtoNumber(19) val playlistUsageDeletions: List<SyncPlaylistUsageDeletion> = emptyList()
+    @ProtoNumber(19) val playlistUsageDeletions: List<SyncPlaylistUsageDeletion> = emptyList(),
+    @ProtoNumber(20) val settingsPreferences: SyncSettingsSnapshot? = null,
+    @ProtoNumber(21) val lxScripts: SyncLxScriptSnapshot? = null
 )
 
 @Serializable
@@ -317,6 +319,39 @@ data class SyncLocalPlaylistPlaybackBucket(
     @ProtoNumber(5) val firstPlayedAt: Long = 0L,
     @ProtoNumber(6) val counterBasePlayCount: Long = 0L,
     @ProtoNumber(7) val counterShards: List<SyncPlaybackCounterShard> = emptyList()
+)
+
+/** 同步的应用偏好项；type 对应 DataStore 值类型：1 Boolean、2 Int、3 Float、4 Long、5 String、6 StringSet。 */
+@Serializable
+data class SyncPreferenceEntry(
+    @ProtoNumber(1) val key: String = "",
+    @ProtoNumber(2) val type: Int = 0,
+    @ProtoNumber(3) val value: String = "",
+    @ProtoNumber(4) val updatedAt: Long = 0L
+)
+
+@Serializable
+data class SyncSettingsSnapshot(
+    @ProtoNumber(1) val entries: List<SyncPreferenceEntry> = emptyList(),
+    @ProtoNumber(2) val updatedAt: Long = 0L
+)
+
+/** 同步的 LX 音源脚本；deleted=true 表示删除墓碑，用于多端删除合并。 */
+@Serializable
+data class SyncLxScriptEntry(
+    @ProtoNumber(1) val id: String = "",
+    @ProtoNumber(2) val name: String = "",
+    @ProtoNumber(3) val scriptText: String = "",
+    @ProtoNumber(4) val enabled: Boolean = true,
+    @ProtoNumber(5) val remark: String = "",
+    @ProtoNumber(6) val updatedAt: Long = 0L,
+    @ProtoNumber(7) val deleted: Boolean = false
+)
+
+@Serializable
+data class SyncLxScriptSnapshot(
+    @ProtoNumber(1) val scripts: List<SyncLxScriptEntry> = emptyList(),
+    @ProtoNumber(2) val updatedAt: Long = 0L
 )
 
 const val LEGACY_SYNC_METADATA_VERSION = 0

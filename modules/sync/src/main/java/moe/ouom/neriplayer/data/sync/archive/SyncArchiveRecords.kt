@@ -25,7 +25,8 @@ internal object SyncArchiveRecords {
         syncLog = emptyList(), recentPlayDeletions = emptyList(), playbackStats = emptyList(),
         playbackStatBuckets = emptyList(), playlistSongDeletions = emptyList(), playlistUsageStats = emptyList(),
         localPlaylistPlaybackStats = emptyList(), localPlaylistPlaybackBuckets = emptyList(), biliVideoSkipRules = emptyList(),
-        lyricOverrides = emptyList(), playlistUsageDeletions = emptyList()
+        lyricOverrides = emptyList(), playlistUsageDeletions = emptyList(),
+        settingsPreferences = null, lxScripts = null
     )
 
     fun write(data: SyncData, stream: OutputStream, checkActive: () -> Unit = {},
@@ -40,6 +41,7 @@ internal object SyncArchiveRecords {
         data.biliVideoSkipRules.forEach { writer.record(14, it) }
         SyncSongLyricMergePolicy.collectOverrides(data).forEach { writer.record(15, SyncSongLyricMergePolicy.normalize(it)) }
         data.playlistUsageDeletions.forEach { writer.record(16, it) }
+        writer.extraContent(data)
         return writer.count
     }
 
@@ -69,6 +71,7 @@ internal object SyncArchiveRecords {
         data.biliVideoSkipRules.forEach { writer.record(14, it) }
         SyncSongLyricMergePolicy.collectOverrides(data).forEach { writer.record(15, SyncSongLyricMergePolicy.normalize(it)) }
         data.playlistUsageDeletions.forEach { writer.record(16, it) }
+        writer.extraContent(data)
         return writer.count
     }
 
@@ -107,6 +110,11 @@ internal object SyncArchiveRecords {
             data.playlistUsageStats.forEach { record(11, it.copy(coverUrl = sanitizeCoverUrlForSync(it.coverUrl))) }
             data.localPlaylistPlaybackStats.forEach { record(12, it) }
             data.localPlaylistPlaybackBuckets.forEach { record(13, it) }
+        }
+
+        fun extraContent(data: SyncData) {
+            data.settingsPreferences?.entries?.forEach { record(17, it) }
+            data.lxScripts?.scripts?.forEach { record(18, it) }
         }
 
         inline fun <reified T> record(kind: Int, value: T) {
@@ -210,7 +218,7 @@ private class SyncRecordReader(
 
     private fun validateHeader(kind: Int) {
         require(count < expectedRecords) { "Unexpected sync record" }
-        require(kind in 1..16) { "Unexpected sync record" }
+        require(kind in 1..18) { "Unexpected sync record" }
         require(expectedBytes - consumed >= 5L) { "Unexpected sync record" }
     }
 
@@ -248,6 +256,8 @@ private class SyncRecordAccumulator(private val header: SyncData, private val in
     private val skip = ArrayList<SyncBiliVideoSkipRule>()
     private val lyricOverrides = ArrayList<SyncSong>()
     private val usageDeletions = ArrayList<SyncPlaylistUsageDeletion>()
+    private val settingsEntries = ArrayList<SyncPreferenceEntry>()
+    private val lxScriptEntries = ArrayList<SyncLxScriptEntry>()
     private var playlist: SyncPlaylist? = null
     private var favorite: SyncFavoritePlaylist? = null
     private var songs = ArrayList<SyncSong>()
@@ -331,6 +341,8 @@ private class SyncRecordAccumulator(private val header: SyncData, private val in
             14 -> skip.add(ProtoBuf.decodeFromByteArray(payload))
             15 -> lyricOverrides.add(ProtoBuf.decodeFromByteArray(payload))
             16 -> usageDeletions.add(ProtoBuf.decodeFromByteArray(payload))
+            17 -> settingsEntries.add(ProtoBuf.decodeFromByteArray(payload))
+            18 -> lxScriptEntries.add(ProtoBuf.decodeFromByteArray(payload))
         }
     }
 
@@ -352,7 +364,15 @@ private class SyncRecordAccumulator(private val header: SyncData, private val in
             recentPlayDeletions = recentDeletions, playbackStats = stats, playbackStatBuckets = buckets,
             playlistSongDeletions = songDeletions, playlistUsageStats = usage,
             localPlaylistPlaybackStats = localStats, localPlaylistPlaybackBuckets = localBuckets, biliVideoSkipRules = skip,
-            lyricOverrides = lyricOverrides, playlistUsageDeletions = usageDeletions
+            lyricOverrides = lyricOverrides, playlistUsageDeletions = usageDeletions,
+            settingsPreferences = SyncSettingsSnapshot(
+                entries = settingsEntries,
+                updatedAt = settingsEntries.maxOfOrNull { it.updatedAt } ?: 0L
+            ).takeIf { it.entries.isNotEmpty() },
+            lxScripts = SyncLxScriptSnapshot(
+                scripts = lxScriptEntries,
+                updatedAt = lxScriptEntries.maxOfOrNull { it.updatedAt } ?: 0L
+            ).takeIf { it.scripts.isNotEmpty() }
         )
     }
 }

@@ -2,6 +2,8 @@
 
 package moe.ouom.neriplayer.data.sync.archive
 
+import moe.ouom.neriplayer.data.sync.archive.v4.SyncArchiveV4Format
+
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.util.zip.GZIPInputStream
@@ -117,7 +119,7 @@ class SyncArchiveBackupBenchmarkTest {
         val started = System.nanoTime()
         return repository.prepare(data).use { prepared ->
             val objects = prepared.objects(known).associate { it.path to it.content }
-            assertEquals(4, SyncArchiveRepository.protocolVersion(prepared.content))
+            assertEquals(SyncArchiveV4Format.PROTOCOL, SyncArchiveRepository.protocolVersion(prepared.content))
             val manifest = SyncArchiveRepository.originalManifest(prepared.content)
             assertTrue("archive emitted an oversized object", objects.values.all { it.size <= SyncArchiveLimits.MAX_OBJECT_BYTES })
             assertTrue("manifest exceeded its object budget", prepared.content.size <= SyncArchiveLimits.MAX_OBJECT_BYTES)

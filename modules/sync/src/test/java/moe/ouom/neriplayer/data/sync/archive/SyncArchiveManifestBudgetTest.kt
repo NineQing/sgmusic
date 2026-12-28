@@ -18,7 +18,7 @@ class SyncArchiveManifestBudgetTest {
 
     @Test fun v4RejectsDenseOriginalHeaderRecordsBeforeDtoConstruction() {
         val header = ByteArrayOutputStream().also { output -> repeat(300_000) { output.write(byteArrayOf(42, 0)) } }.toByteArray()
-        val content = envelope(4, current(original(header)))
+        val content = envelope(SyncArchiveV4Format.PROTOCOL, current(original(header)))
         assertThrows(IOException::class.java) { SyncArchiveV4Format.readManifest(content) }
     }
 
@@ -26,12 +26,12 @@ class SyncArchiveManifestBudgetTest {
         val header = byteArrayOf(88, 123) + field(100, byteArrayOf(42, 0))
         val raw = byteArrayOf(0x88.toByte(), 0, 3) + original(header).drop(2).toByteArray()
         assertEquals(123L, SyncArchiveCodec.readManifest(envelope(3, raw)).header.playbackStatsClearedAt)
-        assertEquals(123L, SyncArchiveV4Format.readManifest(envelope(4, current(raw))).original.header.playbackStatsClearedAt)
+        assertEquals(123L, SyncArchiveV4Format.readManifest(envelope(SyncArchiveV4Format.PROTOCOL, current(raw))).original.header.playbackStatsClearedAt)
     }
 
     private fun original(header: ByteArray): ByteArray = byteArrayOf(8, 3) + field(2, header) + byteArrayOf(32, 0, 40, 0, 48, 0)
 
-    private fun current(original: ByteArray): ByteArray = byteArrayOf(8, 4, 16, 1) + field(3, original) +
+    private fun current(original: ByteArray): ByteArray = byteArrayOf(8, SyncArchiveV4Format.PROTOCOL.toByte(), 16, 1) + field(3, original) +
         field(4, byteArrayOf(16, 0, 24, 0)) + field(5, byteArrayOf(16, 0, 24, 0)) +
         field(6, byteArrayOf(16, 0, 24, 0)) + field(7, "0".repeat(64).toByteArray()) + field(8, "0".repeat(64).toByteArray())
 
@@ -50,11 +50,11 @@ class SyncArchiveManifestBudgetTest {
         output.write(remaining)
     }
 
-    private fun envelope(protocol: Int, raw: ByteArray): ByteArray {
+    private fun envelope(@Suppress("UNUSED_PARAMETER") protocol: Int, raw: ByteArray): ByteArray {
         val compressed = SyncArchiveCodec.compress(raw)
         return ByteArrayOutputStream().also { output ->
             DataOutputStream(output).use { data ->
-                data.write("NPSYNC0$protocol".toByteArray(Charsets.US_ASCII))
+                data.write((if (protocol >= 4) "NPSYNC04" else "NPSYNC0$protocol").toByteArray(Charsets.US_ASCII))
                 data.writeInt(raw.size)
                 data.write(MessageDigest.getInstance("SHA-256").digest(compressed))
                 data.write(compressed)

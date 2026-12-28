@@ -42,7 +42,7 @@ class SyncArchivePreservedLegacyLyricsTest {
 
     @Test
     fun `completed receipts validate the complete V3 and V4 closure without repeating recovery`() = runTest {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val published = publishOmitted(protocol = protocol)
             val recovery = MemoryRecovery()
             SyncArchiveRepository(temporary.newFolder(), recovery).read(published.first) {
@@ -61,7 +61,7 @@ class SyncArchivePreservedLegacyLyricsTest {
 
     @Test
     fun `completed receipts and warm caches cannot approve a remote with a deleted source object`() = runTest {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val published = publishOmitted(protocol = protocol)
             val recovery = MemoryRecovery()
             val reader = SyncArchiveRepository(temporary.newFolder(), recovery)
@@ -113,7 +113,7 @@ class SyncArchivePreservedLegacyLyricsTest {
 
     @Test
     fun `completed receipt failures clean staging after validating either protocol and remain retryable`() = runTest {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val published = publishOmitted(protocol = protocol)
             val recovery = MemoryRecovery()
             SyncArchiveRepository(temporary.newFolder(), recovery).read(published.first) {
@@ -192,7 +192,7 @@ class SyncArchivePreservedLegacyLyricsTest {
         assertEquals(song, data.lyricOverrides.single())
     }
 
-    private fun publishOmitted(candidate: SyncSong = legacy, protocol: Int = 4): Pair<ByteArray, Map<String, ByteArray>> {
+    private fun publishOmitted(candidate: SyncSong = legacy, protocol: Int = SyncArchiveV4Format.PROTOCOL): Pair<ByteArray, Map<String, ByteArray>> {
         val writer = SyncArchiveRepository(temporary.newFolder())
         writer.captureLegacyLyrics(SyncData(lyricOverrides = listOf(candidate)))
         val main = SyncData(playlists = listOf(SyncPlaylist(id = 1, songs = listOf(omitted))))

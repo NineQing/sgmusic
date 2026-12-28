@@ -316,7 +316,7 @@ class SyncProtocolUpgradeRepository(
     private fun observedKey(targetId: String) = intPreferencesKey("$ObservedProtocolPrefix$targetId")
 
     companion object {
-        const val CURRENT_PROTOCOL_VERSION = 4
+        const val CURRENT_PROTOCOL_VERSION = 5
         const val LEGACY_PROTOCOL_VERSION = 0
         private val ApprovedProtocolVersion = intPreferencesKey("approved_protocol_version")
         private val StartupRegistrationVersion = intPreferencesKey("startup_registration_version")

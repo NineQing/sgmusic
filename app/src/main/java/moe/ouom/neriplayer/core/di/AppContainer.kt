@@ -680,7 +680,15 @@ object AppContainer {
         moe.ouom.neriplayer.platform.lxsource.LxSourceRepository(
             http = moe.ouom.neriplayer.platform.lxsource.LxHttpClient(sharedOkHttpClient),
             preloadJs = moe.ouom.neriplayer.platform.lxsource.LxPreload.load(applicationContext),
-            store = moe.ouom.neriplayer.platform.lxsource.FileLxSourceStore(applicationContext),
+            store = moe.ouom.neriplayer.platform.lxsource.FileLxSourceStore(
+                applicationContext,
+                onChanged = {
+                    runCatching {
+                        moe.ouom.neriplayer.data.sync.store.github.SecureTokenStorage(applicationContext)
+                            .markSyncMutation()
+                    }
+                }
+            ),
             locator = lxMusicInfoLocator,
         )
     }

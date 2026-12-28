@@ -182,10 +182,14 @@ private fun PlayerManager.externalLyricOffsetMs(song: SongItem): Long = resolveE
 )
 
 /** 当前歌曲外部歌词的下一行距离；歌词不属于当前歌曲时返回 null */
+internal fun carBluetoothMetadataTargetMs(positionMs: Long, leadMs: Long): Long =
+    (positionMs + leadMs).coerceAtLeast(0L)
+
 internal fun PlayerManager.msUntilNextExternalLyricLine(positionMs: Long): Long? {
     val song = _currentSongFlow.value ?: return null
     if (externalBluetoothLyricsSongKey != song.stableKey()) return null
-    return msUntilNextExternalLyricLine(externalBluetoothLyrics, positionMs, externalLyricOffsetMs(song))
+    val targetMs = carBluetoothMetadataTargetMs(positionMs, carBluetoothLyricLeadMs)
+    return msUntilNextExternalLyricLine(externalBluetoothLyrics, targetMs, externalLyricOffsetMs(song))
 }
 
 /** 只有外部歌词需要进度时的下一次刷新间隔；读不到位置时保持交互间隔 */
@@ -224,15 +228,18 @@ internal fun PlayerManager.updateExternalBluetoothLyricLine(positionMs: Long): U
         floatingLyricsContentSource.clear()
     }
 
+    // 车机/蓝牙标题元数据刷新有固有延迟, 仅对这一路歌词行计算叠加提前量;
+    // 悬浮歌词与 ColorOS 锁屏时间线仍按真实播放位置推进
+    val metadataPositionMs = carBluetoothMetadataTargetMs(positionMs, carBluetoothLyricLeadMs)
     val line = findExternalBluetoothLyricLine(
         lyrics = externalBluetoothLyrics,
-        positionMs = positionMs,
+        positionMs = metadataPositionMs,
         lyricOffsetMs = lyricOffsetMs
     )
     val translatedLine = findFloatingTranslatedLyricLine(
         lyrics = externalBluetoothLyrics,
         translations = floatingTranslatedLyrics,
-        positionMs = positionMs,
+        positionMs = metadataPositionMs,
         lyricOffsetMs = lyricOffsetMs,
         translationMatchesByIndex = floatingTranslationMatchesByIndex
     )

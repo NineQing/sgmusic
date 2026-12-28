@@ -260,6 +260,7 @@ private fun lyricsCardIndex(targetId: String): Int {
         "setting:floating_lyrics_enabled" -> 0
         "setting:prefer_word_timed_lyrics",
         "setting:default_lyric_source" -> 1
+        "setting:car_bluetooth_lyric_lead_ms",
         "setting:cloud_music_lyric_default_offset_ms",
         "setting:qq_music_lyric_default_offset_ms",
         "setting:kugou_lyric_default_offset_ms",
@@ -1070,6 +1071,7 @@ private val SettingSearchAliases = mapOf(
         "always send",
         "bluetooth lyrics"
     ),
+    "car_bluetooth_lyric_lead_ms" to listOf("car lyric lead", "bluetooth delay", "cheji geci tianqian", "cheji yanchi"),
     "cloud_music_lyric_default_offset_ms" to listOf("netease lyrics offset", "wy geci pianyi"),
     "qq_music_lyric_default_offset_ms" to listOf("qq lyrics offset", "qq geci pianyi"),
     "kugou_lyric_default_offset_ms" to listOf("kugou lyrics offset", "kugou geci pianyi"),

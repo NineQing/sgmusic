@@ -273,4 +273,6 @@
     <string name="settings_coloros_discard_confirmation_message">This backup restores your previous configuration. Deleting it leaves only the current system configuration.</string>
     <string name="settings_coloros_discard_confirm">Delete backup</string>
     <string name="settings_coloros_discarded">Configuration backup deleted</string>
+    <string name="settings_car_bluetooth_lyric_lead">Car lyric lead time</string>
+    <string name="settings_car_bluetooth_lyric_lead_desc">Bluetooth car head units often refresh metadata a few seconds late. Positive values send lyrics earlier to compensate; negative values delay them; 0 disables compensation. Only affects car/Bluetooth lyrics, not the on-screen player.</string>
 </resources>

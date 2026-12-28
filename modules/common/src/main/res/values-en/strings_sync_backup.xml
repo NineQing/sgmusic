@@ -32,7 +32,7 @@
     <string name="sync_upgrade_title">Upgrade sync database</string>
     <string name="sync_upgrade_warning_title">Sync database upgrade required</string>
     <string name="sync_upgrade_warning_message">The sync database needs an upgrade. Update every sync device, then tap here to upgrade and sync.</string>
-    <string name="sync_upgrade_message">Update every device using sync to a version that supports V4. Confirming immediately syncs and upgrades cloud data. Choose Not now if any device has not been updated.</string>
+    <string name="sync_upgrade_message">Update every device using sync to a version that supports V5. Confirming immediately syncs and upgrades cloud data. Choose Not now if any device has not been updated.</string>
     <string name="sync_upgrade_lossless_hint">All legacy lyrics are preserved and compressed losslessly, reducing duplicate storage and transfers. This prompt disappears after the upgrade completes.</string>
     <string name="sync_upgrade_syncing">Upgrading and syncing, please wait</string>
     <string name="sync_upgrade_attempt_failed">The upgrade or sync did not finish. Check your connection and available storage, then retry.</string>
@@ -163,4 +163,8 @@
     <string name="settings_github_token_label">GitHub Token</string>
     <string name="settings_github_token_placeholder">ghp_xxxxxxxxxxxx</string>
     <string name="settings_sync_repo_placeholder">username/repo-name</string>
+    <string name="settings_sync_preferences_enabled">Sync app preferences</string>
+    <string name="settings_sync_preferences_enabled_desc">Include theme, audio quality, lyrics and now-playing preferences in GitHub and WebDAV sync. Login credentials and device-specific paths are excluded.</string>
+    <string name="settings_sync_lx_scripts_enabled">Sync LX source scripts</string>
+    <string name="settings_sync_lx_scripts_enabled_desc">Sync script files and their enabled order. Scripts may contain private keys, so only enable this for trusted sync targets. Off by default.</string>
 </resources>

@@ -25,24 +25,36 @@ class ExternalBluetoothLyricsTest {
     }
 
     @Test
-    fun `findExternalBluetoothLyricLine clears an expired final line`() {
+    fun `findExternalBluetoothLyricLine holds the previous line until the next line starts`() {
         val lyrics = listOf(
-            LyricEntry("last line", startTimeMs = 1_000L, endTimeMs = 2_000L)
+            LyricEntry("first", startTimeMs = 1_000L, endTimeMs = 2_000L),
+            LyricEntry("second", startTimeMs = 10_000L, endTimeMs = 12_000L),
+            LyricEntry("last line", startTimeMs = 20_000L, endTimeMs = 22_000L)
         )
 
+        assertEquals(
+            "first",
+            findExternalBluetoothLyricLine(
+                lyrics = lyrics,
+                positionMs = 6_000L
+            )
+        )
+        assertEquals(
+            "second",
+            findExternalBluetoothLyricLine(
+                lyrics = lyrics,
+                positionMs = 15_000L
+            )
+        )
         assertEquals(
             "last line",
             findExternalBluetoothLyricLine(
                 lyrics = lyrics,
-                positionMs = 2_000L + EXTERNAL_BLUETOOTH_LYRIC_STALE_GRACE_MS
+                positionMs = 30_000L + EXTERNAL_BLUETOOTH_LYRIC_STALE_GRACE_MS
             )
         )
-        assertNull(
-            findExternalBluetoothLyricLine(
-                lyrics = lyrics,
-                positionMs = 2_001L + EXTERNAL_BLUETOOTH_LYRIC_STALE_GRACE_MS
-            )
-        )
+        assertNull(findExternalBluetoothLyricLine(lyrics, positionMs = 500L))
+        assertEquals(-1, findCurrentExternalBluetoothLyricIndex(lyrics, currentTimeMs = 6_000L))
     }
 
     @Test

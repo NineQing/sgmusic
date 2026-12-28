@@ -2,6 +2,8 @@
 
 package moe.ouom.neriplayer.data.sync.archive
 
+import moe.ouom.neriplayer.data.sync.archive.v4.SyncArchiveV4Format
+
 import java.io.IOException
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
@@ -96,7 +98,7 @@ class SyncArchiveV4ParallelReadTest {
     }
 
     @Test fun invalidStreamBudgetsAreRejectedBeforeAnyLeafDownload() = runBlocking {
-        val fixture = fixture(4)
+        val fixture = fixture(SyncArchiveV4Format.PROTOCOL)
         val requested = Collections.synchronizedList(mutableListOf<String>())
         val reader = reader(fixture) { ref ->
             requested += ref.path

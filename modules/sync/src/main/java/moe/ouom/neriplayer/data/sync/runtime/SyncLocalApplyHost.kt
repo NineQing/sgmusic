@@ -9,4 +9,6 @@ interface SyncLocalApplyHost {
     suspend fun applyHistory(data: SyncData, remoteChanged: Boolean, expectedMutationVersion: Long): Boolean
     suspend fun applyStatistics(data: SyncData)
     suspend fun applyVideoSkipRules(data: SyncData, expectedMutationVersion: Long): Boolean
+    suspend fun applySyncedSettings(data: SyncData, expectedMutationVersion: Long): Boolean = true
+    suspend fun applySyncedLxScripts(data: SyncData, expectedMutationVersion: Long): Boolean = true
 }

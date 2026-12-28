@@ -187,7 +187,7 @@ class SyncArchiveCompressionCompatibilityTest {
     private data class CompressionSample(val elapsedNanos: Long, val compressedBytes: Long)
 
     private fun report(mode: String, started: Long, archive: SyncPreparedArchive, objects: Map<String, ByteArray>) {
-        assertEquals(4, SyncArchiveRepository.protocolVersion(archive.content))
+        assertEquals(SyncArchiveV4Format.PROTOCOL, SyncArchiveRepository.protocolVersion(archive.content))
         assertTrue(objects.values.all { it.size <= SyncArchiveLimits.MAX_OBJECT_BYTES })
         val manifest = SyncArchiveV4Format.readManifest(archive.content)
         val objectBytes = objects.values.sumOf { it.size.toLong() }

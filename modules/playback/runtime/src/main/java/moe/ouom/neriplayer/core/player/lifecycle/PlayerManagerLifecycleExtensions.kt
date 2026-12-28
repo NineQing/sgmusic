@@ -1355,6 +1355,12 @@ private fun PlayerManager.observePlaybackSettings() {
         }
     }
     ioScope.launch {
+        settingsRepo.carBluetoothLyricLeadMsFlow.collect { leadMs ->
+            carBluetoothLyricLeadMs = leadMs
+            updateExternalBluetoothLyricLine(_playbackPositionMs.value)
+        }
+    }
+    ioScope.launch {
         settingsRepo.cloudMusicLyricDefaultOffsetMsFlow.collect { offsetMs ->
             cloudMusicLyricDefaultOffsetMs = offsetMs
             updateExternalBluetoothLyricLine(_playbackPositionMs.value)

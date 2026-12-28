@@ -2,6 +2,8 @@
 
 package moe.ouom.neriplayer.data.sync.archive
 
+import moe.ouom.neriplayer.data.sync.archive.v4.SyncArchiveV4Format
+
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromByteArray
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -67,7 +69,7 @@ class SyncArchiveScaleTest {
     }
 
     private fun report(name: String, archive: SyncPreparedArchive, started: Long) {
-        assertEquals(4, SyncArchiveRepository.protocolVersion(archive.content))
+        assertEquals(SyncArchiveV4Format.PROTOCOL, SyncArchiveRepository.protocolVersion(archive.content))
         val manifest = SyncArchiveRepository.originalManifest(archive.content)
         val wire = archive.objects.sumOf { it.content.size.toLong() } + archive.content.size
         println("SYNC_SCALE name=$name records=${manifest.recordCount} raw=${manifest.rawDataBytes} wire=$wire objects=${archive.paths.size} elapsedMs=${(System.nanoTime() - started) / 1_000_000}")

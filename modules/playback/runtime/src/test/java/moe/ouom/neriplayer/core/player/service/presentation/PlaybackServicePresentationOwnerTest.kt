@@ -8,11 +8,13 @@ import moe.ouom.neriplayer.core.player.service.notification.ServiceWidgetLabels
 import moe.ouom.neriplayer.core.player.service.notification.StatusBarLyricNotificationState
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaMetadata
 import android.media.session.PlaybackState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import moe.ouom.neriplayer.core.player.metadata.ExternalBluetoothLyricPayload
 import moe.ouom.neriplayer.core.player.presentation.widget.PlaybackWidgetState
@@ -367,12 +369,46 @@ class PlaybackServicePresentationOwnerTest {
         assertEquals(listOf(true, false), source.floatingLyricsWrites)
     }
 
+    @Test
+    fun `pausing holds car lyric metadata briefly before restoring song title`() = runTest {
+        val current = song()
+        val source = FakeSource(playback(current).copy(enginePlaying = true))
+        source.lyric = ExternalBluetoothLyricPayload("current line")
+        val port = mock(PlaybackServicePresentationPort::class.java)
+        val owner = owner(source, backgroundScope, port, lyricArtwork(current), clock = { currentTime })
+
+        assertTrue(owner.updateMetadata())
+        assertEquals("current line", lastPublishedMetadataTitle(port))
+
+        source.currentPlayback = source.currentPlayback.copy(enginePlaying = false)
+        owner.updateMetadata()
+        advanceTimeBy(1_000L)
+        runCurrent()
+        assertEquals("current line", lastPublishedMetadataTitle(port))
+
+        advanceTimeBy(700L)
+        runCurrent()
+        assertEquals("Song", lastPublishedMetadataTitle(port))
+
+        source.currentPlayback = source.currentPlayback.copy(enginePlaying = true)
+        assertTrue(owner.updateMetadata())
+        assertEquals("current line", lastPublishedMetadataTitle(port))
+    }
+
+    private fun lastPublishedMetadataTitle(port: PlaybackServicePresentationPort): String? {
+        return mockingDetails(port).invocations
+            .filter { it.method.name == "setMetadata" }
+            .map { (it.arguments[0] as MediaMetadata).getString(MediaMetadata.METADATA_KEY_TITLE) }
+            .lastOrNull()
+    }
+
     private fun owner(
         source: FakeSource,
         scope: CoroutineScope,
         port: PlaybackServicePresentationPort = mock(PlaybackServicePresentationPort::class.java),
         artwork: PlaybackArtworkOwner = mock(PlaybackArtworkOwner::class.java),
-    ) = PlaybackServicePresentationOwner(source, port, artwork, scope)
+        clock: () -> Long = System::currentTimeMillis,
+    ) = PlaybackServicePresentationOwner(source, port, artwork, scope, clock)
 
     private fun playback(song: SongItem?) = PlaybackServicePlaybackSnapshot(
         song = song,

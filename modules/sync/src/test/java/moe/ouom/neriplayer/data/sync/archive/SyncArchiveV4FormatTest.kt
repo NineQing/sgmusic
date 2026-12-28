@@ -25,19 +25,19 @@ import moe.ouom.neriplayer.data.sync.archive.v4.SyncArchiveV4InputStream
 class SyncArchiveV4FormatTest {
     @get:Rule val temporary = TemporaryFolder()
     private val empty = SyncArchiveV4Stream(null, 0, 0)
-    private val manifest = SyncArchiveV4Manifest(4, 1,
+    private val manifest = SyncArchiveV4Manifest(SyncArchiveV4Format.PROTOCOL, 1,
         SyncArchiveManifest(3, SyncData(lastModified = 1), null, 0, 0, 0), empty, empty, empty,
         SyncArchiveCodec.digest(byteArrayOf()), SyncArchiveCodec.digest(byteArrayOf()))
 
     @Test fun requiredVersionsArePresentAndV3CannotReadV4() {
         val raw = ProtoBuf.encodeToByteArray(manifest)
-        assertArrayEquals(byteArrayOf(8, 4, 16, 1), raw.copyOf(4))
+        assertArrayEquals(byteArrayOf(8, 5, 16, 1), raw.copyOf(4))
         val wire = SyncArchiveV4Format.manifest(manifest)
         assertEquals(manifest, SyncArchiveV4Format.readManifest(wire))
         assertFalse(SyncArchiveCodec.isManifest(wire))
         assertThrows(IllegalArgumentException::class.java) { SyncArchiveCodec.readManifest(wire) }
         assertTrue(runCatching { SyncArchiveV4Format.readManifest(envelope(raw.copyOfRange(4, raw.size))) }.isFailure)
-        for (value in listOf(manifest.copy(protocol = 5), manifest.copy(schema = 2),
+        for (value in listOf(manifest.copy(protocol = 6), manifest.copy(schema = 2),
             manifest.copy(original = manifest.original.copy(protocol = 4)))) {
             assertTrue(runCatching { SyncArchiveV4Format.readManifest(envelope(ProtoBuf.encodeToByteArray(value))) }.isFailure)
         }
@@ -55,7 +55,7 @@ class SyncArchiveV4FormatTest {
         assertEquals(manifest, decodedFirst.copy(publicationId = null))
         assertEquals(manifest, decodedSecond.copy(publicationId = null))
         assertNull(SyncArchiveV4Format.readManifest(original).publicationId)
-        assertEquals(4, SyncArchiveRepository.protocolVersion(first))
+        assertEquals(SyncArchiveV4Format.PROTOCOL, SyncArchiveRepository.protocolVersion(first))
         assertThrows(IllegalArgumentException::class.java) { SyncArchiveRepository.webDavPublicationContent(byteArrayOf(1, 2)) }
     }
 

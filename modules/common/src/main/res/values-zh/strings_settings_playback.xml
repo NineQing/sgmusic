@@ -273,4 +273,6 @@
     <string name="settings_coloros_discard_confirmation_message">此备份用于恢复原配置。删除后仅保留当前系统配置。</string>
     <string name="settings_coloros_discard_confirm">删除备份</string>
     <string name="settings_coloros_discarded">配置备份已删除</string>
+    <string name="settings_car_bluetooth_lyric_lead">车机歌词提前量</string>
+    <string name="settings_car_bluetooth_lyric_lead_desc">蓝牙车机标题刷新通常有几秒延迟；正值让歌词提前发送以补偿，负值延后，0 为不补偿。仅影响车机/蓝牙歌词，不改变手机播放页。</string>
 </resources>

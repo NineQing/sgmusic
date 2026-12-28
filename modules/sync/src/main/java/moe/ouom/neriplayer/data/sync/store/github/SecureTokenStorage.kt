@@ -8,6 +8,8 @@ import moe.ouom.neriplayer.data.model.sync.SyncPlaylistUsageDeletion
 import moe.ouom.neriplayer.data.model.sync.SyncPlaylist
 import moe.ouom.neriplayer.data.model.sync.SyncRecentPlayDeletion
 import moe.ouom.neriplayer.data.model.sync.SyncSong
+import moe.ouom.neriplayer.data.model.sync.SyncLxScriptEntry
+import moe.ouom.neriplayer.data.model.sync.SyncPreferenceEntry
 import moe.ouom.neriplayer.data.sync.model.SyncCausalToken
 import moe.ouom.neriplayer.data.sync.store.preferences.PlayHistoryUpdateMode
 import android.content.Context
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import moe.ouom.neriplayer.data.sync.store.state.*
+import moe.ouom.neriplayer.data.sync.store.state.extra.SyncExtraContentStateStore
 import moe.ouom.neriplayer.data.sync.store.state.lyrics.SyncLyricOverrideStore
 import moe.ouom.neriplayer.data.sync.store.state.lyrics.SyncLyricOverrideLookup
 import moe.ouom.neriplayer.data.sync.store.secure.EncryptedSyncPreferences
@@ -83,6 +86,7 @@ class SecureTokenStorage internal constructor(
     private val lyricLookup = SyncLyricOverrideLookup(deletionFiles)
     private val legacyLyricArchiveReceipts = SyncLegacyLyricArchiveReceiptStore(encryptedPrefs, deletionFiles)
     private val legacyLyricOptimization = SyncLegacyLyricOptimizationStore(encryptedPrefs, deletionFiles)
+    private val extraContent by lazy { SyncExtraContentStateStore(encryptedPrefs, deletionFiles) }
 
     fun saveToken(token: String) = configuration.saveToken(token)
 
@@ -201,6 +205,13 @@ class SecureTokenStorage internal constructor(
     ): Boolean = deletionState.setDeletionStateIfMutationVersion(expectedMutationVersion, recentPlayDeletions, playlistSongDeletions)
 
     fun getLyricOverrides(): List<SyncSong> = lyricOverrides.getLyricOverrides()
+
+    fun getSettingsSyncBaseline(): Map<String, SyncPreferenceEntry> = extraContent.settingsBaseline()
+    fun saveSettingsSyncBaseline(entries: List<SyncPreferenceEntry>): Boolean = extraContent.saveSettingsBaseline(entries)
+    fun getLxScriptSyncBaseline(): Map<String, SyncLxScriptEntry> = extraContent.lxScriptBaseline()
+    fun saveLxScriptSyncBaseline(entries: List<SyncLxScriptEntry>): Boolean = extraContent.saveLxScriptBaseline(entries)
+    fun getLxScriptSyncDeletions(): Map<String, Long> = extraContent.lxDeletions()
+    fun mergeLxScriptSyncDeletions(incoming: Map<String, Long>): Boolean = extraContent.mergeLxDeletions(incoming)
 
     fun isLegacyLyricOptimizationEnabled(): Boolean = legacyLyricOptimization.isEnabled()
 

@@ -32,7 +32,7 @@
     <string name="sync_upgrade_title">升级同步数据库</string>
     <string name="sync_upgrade_warning_title">需要升级同步数据库</string>
     <string name="sync_upgrade_warning_message">同步数据库需要升级。请先更新所有参与同步的设备，再点击此处确认升级并同步。</string>
-    <string name="sync_upgrade_message">请先将所有参与同步的设备更新到支持 V4 的版本。确认后会立即同步并升级云端数据；仍有设备未更新，请选择暂不升级。</string>
+    <string name="sync_upgrade_message">请先将所有参与同步的设备更新到支持 V5 的版本。确认后会立即同步并升级云端数据；仍有设备未更新，请选择暂不升级。</string>
     <string name="sync_upgrade_lossless_hint">完整保留旧歌词并自动进行无损压缩，减少重复存储和传输。升级完成后，此提示会消失。</string>
     <string name="sync_upgrade_syncing">正在升级并同步，请稍候</string>
     <string name="sync_upgrade_attempt_failed">升级或同步未完成，请检查网络及可用存储空间后重试。</string>
@@ -163,4 +163,8 @@
     <string name="settings_github_token_label">GitHub Token</string>
     <string name="settings_github_token_placeholder">ghp_xxxxxxxxxxxx</string>
     <string name="settings_sync_repo_placeholder">username/repo-name</string>
+    <string name="settings_sync_preferences_enabled">同步应用设置</string>
+    <string name="settings_sync_preferences_enabled_desc">在 GitHub 与 WebDAV 同步中包含主题、音质、歌词和播放页等偏好设置；不含登录态和设备路径</string>
+    <string name="settings_sync_lx_scripts_enabled">同步 LX 音源脚本</string>
+    <string name="settings_sync_lx_scripts_enabled_desc">同步脚本文件与启用顺序；脚本可能包含私有密钥，开启前请确认信任同步目标，默认关闭</string>
 </resources>

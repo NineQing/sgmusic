@@ -2,6 +2,8 @@
 
 package moe.ouom.neriplayer.data.sync.archive
 
+import moe.ouom.neriplayer.data.sync.archive.v4.SyncArchiveV4Format
+
 import java.io.File
 import java.io.IOException
 import java.io.ByteArrayInputStream
@@ -39,7 +41,7 @@ class SyncArchiveMetadataBudgetTest {
 
     @Test fun v3AndV4RejectAggregateMetadataBytesWithoutApprovingOrRetainingAStagedDataset() = runBlocking {
         val bytes = ProtoBuf.encodeToByteArray(playlist.copy(songs = emptyList())).size + ProtoBuf.encodeToByteArray(song).size
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             fixture(input, protocol).use { archive ->
                 val reader = repository(SyncArchiveMetadataLimits(maxPayloadBytes = bytes - 1L))
                 val staging = temporary.newFolder()
@@ -56,13 +58,13 @@ class SyncArchiveMetadataBudgetTest {
 
     @Test fun v3AndV4KeepTheExactMetadataByteAndObjectBoundary() = runBlocking {
         val bytes = ProtoBuf.encodeToByteArray(playlist.copy(songs = emptyList())).size + ProtoBuf.encodeToByteArray(song).size
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             fixture(input, protocol).use { archive ->
                 val reader = repository(SyncArchiveMetadataLimits(maxPayloadBytes = bytes.toLong(), maxObjects = 2))
                 reader.readDataset(archive.content, reader.playbackDatasets, { it }, { it }, archive::fetch).getOrThrow().use {
                     assertEquals(input, it.readForTest())
                     reader.prepareCancellable(it).use { prepared ->
-                        assertEquals(4, SyncArchiveRepository.protocolVersion(prepared.content))
+                        assertEquals(SyncArchiveV4Format.PROTOCOL, SyncArchiveRepository.protocolVersion(prepared.content))
                     }
                 }
             }
@@ -71,7 +73,7 @@ class SyncArchiveMetadataBudgetTest {
 
     @Test fun materializedReadsAlsoChargeStatisticsThatRemainInLists() = runBlocking {
         val data = SyncData(lastModified = 1, playbackStats = (1L..3L).map { SyncTrackStat(identityKey = "track-$it", id = it) })
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             fixture(data, protocol).use { archive ->
                 val reader = repository(SyncArchiveMetadataLimits(maxObjects = 2))
                 val result = reader.read(archive.content, archive::fetch)
@@ -83,7 +85,7 @@ class SyncArchiveMetadataBudgetTest {
 
     @Test fun pagedStatisticsDoNotConsumeTheMetadataAggregateBudget() = runBlocking {
         val data = SyncData(lastModified = 1, playbackStats = (1L..700L).map { SyncTrackStat(identityKey = "track-$it", id = it) })
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             fixture(data, protocol).use { archive ->
                 val reader = repository(SyncArchiveMetadataLimits(maxObjects = 1))
                 reader.readDataset(archive.content, reader.playbackDatasets, { it }, { it }, archive::fetch).getOrThrow().use { dataset ->
@@ -104,7 +106,7 @@ class SyncArchiveMetadataBudgetTest {
         val oversized = SyncTrackStat(identityKey = "dense", counterShards = List(3) { SyncPlaybackCounterShard() })
         val data = SyncData(lastModified = 1,
             playbackStats = (1L..300L).map { SyncTrackStat(identityKey = "prefix-$it", id = it) } + oversized)
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             fixture(data, protocol).use { archive ->
                 val reader = repository(SyncArchiveMetadataLimits(maxObjects = 3))
                 val staging = temporary.newFolder()
@@ -122,7 +124,7 @@ class SyncArchiveMetadataBudgetTest {
         val data = SyncData(lastModified = 1, playlistUsageStats = listOf(
             SyncPlaylistUsageStat(playlistKey = "playlist:1", counterShards = List(3) { SyncPlaybackCounterShard() })
         ))
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             fixture(data, protocol).use { archive ->
                 val reader = repository(SyncArchiveMetadataLimits(maxObjects = 3))
                 val result = reader.readDataset(archive.content, reader.playbackDatasets, { it }, { it }, archive::fetch)
@@ -169,7 +171,7 @@ class SyncArchiveMetadataBudgetTest {
 
     @Test fun mainMetadataAndLegacyCandidatesShareOneRetainedObjectBudget() = runBlocking {
         val legacy = SyncSong(id = 9, matchedLyric = "原始全文", originalRomanizedLyric = "", lyricSyncEdited = null)
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             fixture(input, protocol, legacy).use { archive ->
                 val reader = repository(SyncArchiveMetadataLimits(maxObjects = 2))
                 val result = reader.readDataset(archive.content, reader.playbackDatasets, { it }, { it }, archive::fetch)
@@ -183,7 +185,7 @@ class SyncArchiveMetadataBudgetTest {
 
     @Test fun completedLegacyRecoveryDoesNotBypassTheRetainedBudget() = runBlocking {
         val legacy = SyncSong(id = 9, matchedLyric = "原始全文", originalRomanizedLyric = "", lyricSyncEdited = null)
-        fixture(input, 4, legacy).use { archive ->
+        fixture(input, SyncArchiveV4Format.PROTOCOL, legacy).use { archive ->
             val recovery = object : SyncLegacyLyricRecovery {
                 override fun isCompleted(sourceHash: String) = true
                 override fun recover(sourceHash: String, data: SyncData) = error("completed recovery must remain completed")
@@ -214,7 +216,7 @@ class SyncArchiveMetadataBudgetTest {
 
     @Test fun firstAndCompletedRecoveryKeepTheSameExactCapacityForTheSameCandidate() = runBlocking {
         val legacy = SyncSong(id = 9, matchedLyric = "原始全文", originalRomanizedLyric = "", lyricSyncEdited = null)
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             fixture(input, protocol, legacy).use { archive ->
                 val recovery = MemoryRecovery()
                 val bytes = ProtoBuf.encodeToByteArray(playlist.copy(songs = emptyList())).size +
@@ -235,7 +237,7 @@ class SyncArchiveMetadataBudgetTest {
     @Test fun differentPreservedVariantsAreCheckedBeforeRecoveryIsCommitted() = runBlocking {
         val legacy = SyncSong(id = 9, matchedLyric = "源中的全文")
         val earlier = legacy.copy(matchedLyric = "另一份全文")
-        fixture(input, 4, legacy).use { archive ->
+        fixture(input, SyncArchiveV4Format.PROTOCOL, legacy).use { archive ->
             val recovery = MemoryRecovery(listOf(earlier))
             val reader = repository(SyncArchiveMetadataLimits(maxObjects = 3), recovery)
             val failure = reader.readDataset(archive.content, reader.playbackDatasets, { it }, { it }, archive::fetch)

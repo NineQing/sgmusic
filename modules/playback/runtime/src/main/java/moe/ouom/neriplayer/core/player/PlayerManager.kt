@@ -464,6 +464,7 @@ object PlayerManager {
     internal var statusBarLyricsEnable = false
     internal var externalBluetoothLyricsEnabled = false
     internal var externalBluetoothTranslationEnabled = false
+    internal var carBluetoothLyricLeadMs = 0L
     internal var dynamicIslandLyricsEnabled = false
     internal val colorOsLockscreenLyricsEnabledFlow = MutableStateFlow(false)
     internal var colorOsLockscreenLyricsEnabled: Boolean

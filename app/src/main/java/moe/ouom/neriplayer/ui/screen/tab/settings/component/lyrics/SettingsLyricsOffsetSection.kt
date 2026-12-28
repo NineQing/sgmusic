@@ -37,11 +37,14 @@ import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import moe.ouom.neriplayer.common.R as CoreCommonR
 import moe.ouom.neriplayer.data.model.settings.lyrics.FloatingLyricsPreferences
 import moe.ouom.neriplayer.data.model.settings.lyrics.DEFAULT_CLOUD_MUSIC_LYRIC_OFFSET_MS
@@ -89,6 +92,7 @@ internal fun SettingsLyricsSection(
     highlightPulse: Int = 0,
     onHighlightFinished: (() -> Unit)? = null
 ) {
+    val carBluetoothLyricLeadMs by settingsRepository.carBluetoothLyricLeadMsFlow.collectAsState(initial = 0L)
     fun shouldShowCard(index: Int): Boolean = cardIndex == null || cardIndex == index
 
     if (showHeader) {
@@ -273,6 +277,18 @@ internal fun SettingsLyricsSection(
                     offsetMs = biliCcSubtitleLyricDefaultOffsetMs,
                     defaultOffsetMs = DEFAULT_BILI_CC_SUBTITLE_LYRIC_OFFSET_MS,
                     onOffsetChange = onBiliCcSubtitleLyricDefaultOffsetMsChange,
+                    highlightTargetId = highlightTargetId,
+                    highlightPulse = highlightPulse,
+                    onHighlightFinished = onHighlightFinished
+                )
+                Spacer(Modifier.height(4.dp))
+                LyricsOffsetSliderListItem(
+                    targetId = "setting:car_bluetooth_lyric_lead_ms",
+                    title = stringResource(CoreCommonR.string.settings_car_bluetooth_lyric_lead),
+                    description = stringResource(CoreCommonR.string.settings_car_bluetooth_lyric_lead_desc),
+                    offsetMs = carBluetoothLyricLeadMs,
+                    defaultOffsetMs = 0L,
+                    onOffsetChange = { scope.launch { settingsRepository.setCarBluetoothLyricLeadMs(it) } },
                     highlightTargetId = highlightTargetId,
                     highlightPulse = highlightPulse,
                     onHighlightFinished = onHighlightFinished

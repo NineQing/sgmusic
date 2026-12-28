@@ -49,7 +49,7 @@ class SyncProtocolUpgradeRepositoryTest {
         val repository = SyncProtocolUpgradeRepository(FaultInjectingDataStore())
         assertTrue(repository.approvedFlow.first())
         assertNull(repository.pendingChallengeFlow.first())
-        assertEquals(4, repository.versionFlow(first.targetId).first())
+        assertEquals(SyncProtocolUpgradeRepository.CURRENT_PROTOCOL_VERSION, repository.versionFlow(first.targetId).first())
         assertEquals("synced", repository.executeIfApproved { Result.success("synced") }.getOrThrow())
     }
 
@@ -103,7 +103,7 @@ class SyncProtocolUpgradeRepositoryTest {
         repository.confirmAllDevicesUpdated(true, first)
         repository.markCurrent(first.targetId)
         assertNull(repository.pendingChallengeFlow.first())
-        assertEquals(4, repository.versionFlow(first.targetId).first())
+        assertEquals(SyncProtocolUpgradeRepository.CURRENT_PROTOCOL_VERSION, repository.versionFlow(first.targetId).first())
         detect(repository, first)
     }
 

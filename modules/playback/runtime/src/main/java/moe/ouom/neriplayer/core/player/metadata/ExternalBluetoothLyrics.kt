@@ -19,6 +19,7 @@ internal data class ExternalBluetoothLyricPayload(
     val translation: String? = null
 )
 
+/** 悬浮歌词等逐行展示可保留的过期宽限；车机/蓝牙标题元数据改为保持上一行直到下一行出现 */
 internal const val EXTERNAL_BLUETOOTH_LYRIC_STALE_GRACE_MS = 1_500L
 internal const val EXTERNAL_BLUETOOTH_METADATA_MAX_UTF8_BYTES = 240
 
@@ -29,7 +30,7 @@ internal fun findExternalBluetoothLyricLine(
 ): String? {
     if (lyrics.isEmpty()) return null
     val targetTimeMs = (positionMs + lyricOffsetMs).coerceAtLeast(0L)
-    val index = findCurrentExternalBluetoothLyricIndex(lyrics, targetTimeMs)
+    val index = findCurrentExternalBluetoothLyricIndex(lyrics, targetTimeMs, holdUntilNextLine = true)
     return lyrics.getOrNull(index)
         ?.text
         ?.trim()
@@ -61,7 +62,7 @@ internal fun findFloatingTranslatedLyricLine(
 ): String? {
     if (lyrics.isEmpty() || translations.isEmpty()) return null
     val targetTimeMs = (positionMs + lyricOffsetMs).coerceAtLeast(0L)
-    val lyricIndex = findCurrentExternalBluetoothLyricIndex(lyrics, targetTimeMs)
+    val lyricIndex = findCurrentExternalBluetoothLyricIndex(lyrics, targetTimeMs, holdUntilNextLine = true)
     if (lyrics.getOrNull(lyricIndex)?.text.isNullOrBlank()) return null
     val matches = translationMatchesByIndex ?: matchTranslationsToLineIndices(
         lines = lyrics,
@@ -169,7 +170,8 @@ private fun songAndLyricsMetadata(
 
 internal fun findCurrentExternalBluetoothLyricIndex(
     lyrics: List<LyricEntry>,
-    currentTimeMs: Long
+    currentTimeMs: Long,
+    holdUntilNextLine: Boolean = false,
 ): Int {
     var low = 0
     var high = lyrics.lastIndex
@@ -184,6 +186,9 @@ internal fun findCurrentExternalBluetoothLyricIndex(
         }
     }
     if (result < 0) return result
+    // 车机/蓝牙元数据通道刷新慢, 行尾清空会让标题退回歌名并出现整段空白;
+    // 保持上一行直到下一行开始, 切歌/暂停时由上层清空
+    if (holdUntilNextLine) return result
 
     val line = lyrics[result]
     val activeUntilMs = line.endTimeMs

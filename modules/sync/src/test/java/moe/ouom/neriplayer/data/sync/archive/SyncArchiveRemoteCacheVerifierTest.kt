@@ -28,7 +28,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     @get:Rule val temporary = TemporaryFolder()
 
     @Test fun approvedRemoteCacheReadsEverySectionWithoutFetchingOrSavingAgain() = runBlocking {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val fixture = fixture(protocol)
             val pointerTimes = fixture.cache.listFiles().orEmpty()
                 .filter { it.name.endsWith(".ref") || it.name.endsWith(".v4ref") }
@@ -56,7 +56,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     }
 
     @Test fun datasetReadUsesProofWithoutDroppingPreservedLyricsHistoryOrStatistics() = runBlocking {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val fixture = fixture(protocol)
             val staging = temporary.newFolder()
             val verified = ConcurrentHashMap.newKeySet<String>()
@@ -78,7 +78,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     }
 
     @Test fun rejectedOrAbsentProofStillFetchesTheCompleteRemoteClosure() = runBlocking {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val fixture = fixture(protocol)
             for (reject in listOf(false, true)) {
                 val fetched = ConcurrentHashMap.newKeySet<String>()
@@ -98,7 +98,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     }
 
     @Test fun missingWrongSizedAndCorruptCachesCannotReachTheRemoteVerifier() = runBlocking {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             for (damage in 0..2) {
                 val fixture = fixture(protocol)
                 val damagedPath = fixture.objects.keys.first()
@@ -124,7 +124,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     }
 
     @Test fun remoteVerifierMissingFailureKeepsItsTypeAndOriginalInstance() = runBlocking {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val fixture = fixture(protocol)
             val failure = MissingRemoteObject("missing at fixed remote version")
             val result = fixture.reader.read(fixture.content, verifyRemoteObjects = true,
@@ -136,7 +136,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     }
 
     @Test fun remoteVerifierCancellationEscapesAsTheOriginalInstance() = runBlocking {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val fixture = fixture(protocol)
             val cancellation = CancellationException("remote cache proof cancelled")
             val failure = runCatching {
@@ -150,7 +150,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     }
 
     @Test fun approvedCompressedCacheStillRejectsForgedRawChecksums() = runBlocking {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val fixture = fixture(protocol)
             val content = if (protocol == 3) {
                 val manifest = SyncArchiveCodec.readManifest(fixture.content)
@@ -165,7 +165,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     }
 
     @Test fun approvedCacheStillRejectsDeclaredTreeBudgetViolations() = runBlocking {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val fixture = fixture(protocol)
             val content = if (protocol == 3) {
                 val manifest = SyncArchiveCodec.readManifest(fixture.content)
@@ -179,7 +179,7 @@ class SyncArchiveRemoteCacheVerifierTest {
     }
 
     @Test fun approvedV4ObjectsStillRequireTheCompleteUnpackedStreamChecksum() = runBlocking {
-        val fixture = fixture(4)
+        val fixture = fixture(SyncArchiveV4Format.PROTOCOL)
         val manifest = SyncArchiveV4Format.readManifest(fixture.content)
         assertApprovedCacheFailure(fixture, SyncArchiveV4Format.manifest(manifest.copy(mainRawHash = "0".repeat(64))))
     }

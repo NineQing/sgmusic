@@ -1,6 +1,7 @@
 package moe.ouom.neriplayer.data.sync.host
 
 import android.content.Context
+import kotlinx.coroutines.flow.first
 import moe.ouom.neriplayer.common.logging.NPLogger
 import moe.ouom.neriplayer.data.history.PlayHistoryRepository
 import moe.ouom.neriplayer.data.local.playlist.LocalPlaylistRepository
@@ -15,9 +16,13 @@ import moe.ouom.neriplayer.data.sync.mapping.toFavoritePlaylist
 import moe.ouom.neriplayer.data.sync.mapping.SyncLocalRestoreMapping
 import moe.ouom.neriplayer.data.sync.runtime.SyncLocalApplyHost
 import moe.ouom.neriplayer.common.locale.LanguageManager
+import moe.ouom.neriplayer.data.settings.SettingsKeys
+import moe.ouom.neriplayer.data.settings.dataStore
+import moe.ouom.neriplayer.data.sync.host.extra.SyncLxScriptLocalBridge
+import moe.ouom.neriplayer.data.sync.host.extra.SyncSettingsLocalBridge
 
 internal class AndroidSyncLocalApplyHost(
-    appContext: Context,
+    private val appContext: Context,
     private val storage: SecureTokenStorage,
     private val playlistRepo: LocalPlaylistRepository,
     private val favoriteRepo: FavoritePlaylistRepository,
@@ -116,6 +121,26 @@ internal class AndroidSyncLocalApplyHost(
             return false
         }
         return true
+    }
+
+    override suspend fun applySyncedSettings(data: SyncData, expectedMutationVersion: Long): Boolean {
+        val enabled = runCatching {
+            appContext.dataStore.data.first()[SettingsKeys.SYNC_SETTINGS_PREFERENCES_ENABLED]
+        }.getOrNull() ?: return true
+        if (!enabled) return true
+        return SyncSettingsLocalBridge.apply(
+            appContext, data.settingsPreferences, storage, expectedMutationVersion, System.currentTimeMillis()
+        )
+    }
+
+    override suspend fun applySyncedLxScripts(data: SyncData, expectedMutationVersion: Long): Boolean {
+        val enabled = runCatching {
+            appContext.dataStore.data.first()[SettingsKeys.SYNC_LX_SCRIPTS_ENABLED]
+        }.getOrNull() ?: return true
+        if (!enabled) return true
+        return SyncLxScriptLocalBridge.apply(
+            appContext, data.lxScripts, storage, expectedMutationVersion, System.currentTimeMillis()
+        )
     }
 
     private companion object {

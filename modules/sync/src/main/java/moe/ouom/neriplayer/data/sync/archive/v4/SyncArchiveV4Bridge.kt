@@ -76,7 +76,7 @@ internal class SyncArchiveV4Bridge(private val directory: File, private val orig
     private fun publishPacked(manifest: SyncArchiveManifest, packed: SyncArchiveCompactRecords.Packed,
         mainHash: String, legacyHash: String, legacyProtection: Set<String>, checkActive: () -> Unit): SyncPreparedArchive {
         val writer = SyncArchiveV4TreeWriter(objects, checkActive)
-        val value = SyncArchiveV4Manifest(4, 1, manifest,
+        val value = SyncArchiveV4Manifest(SyncArchiveV4Format.PROTOCOL, 1, manifest,
             writer.write(packed.mainParts), writer.write(packed.legacyParts), writer.write(packed.poolParts), mainHash, legacyHash)
         val wire = SyncArchiveV4Format.manifest(value)
         val refs = writer.objects.values.toList()

@@ -55,7 +55,8 @@ internal data class SyncArchiveV4Manifest(
 )
 
 internal object SyncArchiveV4Format {
-    const val PROTOCOL = 4
+    // 容器布局沿用 v4，协议号升至 5 以标识新增的设置/脚本扩展记录（旧客户端需按升级流程处理）
+    const val PROTOCOL = 5
     const val SCHEMA = 1
     const val MAX_RAW_BYTES = SyncArchiveLimits.MAX_COMPACT_RAW_BYTES
     private const val WINDOW_LOG = 22
@@ -95,7 +96,8 @@ internal object SyncArchiveV4Format {
     }
 
     private fun validateManifest(value: SyncArchiveV4Manifest) {
-        require(value.protocol == PROTOCOL && value.schema == SCHEMA) { "Unsupported sync archive version" }
+        // v5 容器向下兼容读取 v4 历史归档；v4 客户端不认识 v5 记录，需走数据库升级流程
+        require(value.protocol in 4..PROTOCOL && value.schema == SCHEMA) { "Unsupported sync archive version" }
         validateHash(value.mainRawHash)
         validateHash(value.legacyRawHash)
         SyncArchiveManifestValidation.validate(value.original)

@@ -351,6 +351,13 @@ class SettingsRepository(private val context: Context) {
     val lyricBlurAmountFlow: Flow<Float> =
         autoSettingsRepository.lyricBlurAmountFlow
 
+    val carBluetoothLyricLeadMsFlow: Flow<Long> =
+        dataStoreSettingFlow {
+            normalizeLyricDefaultOffsetMs(
+                it[SettingsKeys.CAR_BLUETOOTH_LYRIC_LEAD_MS] ?: 0L
+            )
+        }
+
     val cloudMusicLyricDefaultOffsetMsFlow: Flow<Long> =
         dataStoreSettingFlow {
             normalizeLyricDefaultOffsetMs(
@@ -1078,6 +1085,13 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setLyricBlurAmount(amount: Float) {
         autoSettingsRepository.setLyricBlurAmount(amount)
+    }
+
+    suspend fun setCarBluetoothLyricLeadMs(leadMs: Long) {
+        val normalized = normalizeLyricDefaultOffsetMs(leadMs)
+        context.dataStore.edit {
+            it[SettingsKeys.CAR_BLUETOOTH_LYRIC_LEAD_MS] = normalized
+        }
     }
 
     suspend fun setCloudMusicLyricDefaultOffsetMs(offsetMs: Long) {

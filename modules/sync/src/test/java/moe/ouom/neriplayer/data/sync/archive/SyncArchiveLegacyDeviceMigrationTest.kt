@@ -1,5 +1,7 @@
 package moe.ouom.neriplayer.data.sync.archive
 
+import moe.ouom.neriplayer.data.sync.archive.v4.SyncArchiveV4Format
+
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.CancellationException
 import java.io.IOException
@@ -48,7 +50,7 @@ class SyncArchiveLegacyDeviceMigrationTest {
 
     @Test
     fun `completed V3 and V4 recovery still loads the full source for a lossless V4 republication`() = runTest {
-        for (protocol in listOf(3, 4)) {
+        for (protocol in listOf(3, SyncArchiveV4Format.PROTOCOL)) {
             val published = publish(protocol = protocol)
             val recovery = MemoryRecovery()
             val first = SyncArchiveRepository(temporary.newFolder(), recovery)
@@ -64,7 +66,7 @@ class SyncArchiveLegacyDeviceMigrationTest {
             assertEquals(published.second.keys, requested)
             assertEquals(1, recovery.data.size)
             reopened.prepare(SyncData()).use { prepared ->
-                assertEquals(4, SyncArchiveRepository.protocolVersion(prepared.content))
+                assertEquals(SyncArchiveV4Format.PROTOCOL, SyncArchiveRepository.protocolVersion(prepared.content))
                 assertEquals(source, SyncArchiveRepository.originalManifest(prepared.content).legacyLyrics)
                 val objects = prepared.objects.associate { it.path to it.content }
                 val nextRecovery = MemoryRecovery()
@@ -310,7 +312,7 @@ class SyncArchiveLegacyDeviceMigrationTest {
         assertTrue(published.second.keys.all { it in reader.lastReferencedPaths })
     }
 
-    private fun publish(data: SyncData = oldData, protocol: Int = 4): Pair<ByteArray, Map<String, ByteArray>> {
+    private fun publish(data: SyncData = oldData, protocol: Int = SyncArchiveV4Format.PROTOCOL): Pair<ByteArray, Map<String, ByteArray>> {
         val repository = SyncArchiveRepository(temporary.newFolder())
         repository.captureLegacyLyrics(data)
         val main = SyncSongLyricMergePolicy.converge(data)

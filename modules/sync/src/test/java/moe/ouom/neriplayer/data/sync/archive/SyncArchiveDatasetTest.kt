@@ -51,7 +51,7 @@ class SyncArchiveDatasetTest {
         val bucket = ProtoBuf.encodeToByteArray(SyncPlaybackStatBucket(identityKey = "good"))
         val embedded = ProtoBuf.encodeToByteArray(SyncPlaylist(id = 1, songs = listOf(SyncSong(id = 1))))
         val invalidBodies = listOf(
-            frames(8 to valid, 17 to byteArrayOf()),
+            frames(8 to valid, 19 to byteArrayOf()),
             frames(9 to bucket, 8 to valid),
             frames(8 to valid, 2 to ProtoBuf.encodeToByteArray(SyncSong(id = 1))),
             frames(1 to embedded),

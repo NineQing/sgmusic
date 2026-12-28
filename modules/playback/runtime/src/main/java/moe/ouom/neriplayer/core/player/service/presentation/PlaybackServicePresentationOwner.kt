@@ -27,6 +27,7 @@ import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import moe.ouom.neriplayer.common.logging.NPLogger
 import moe.ouom.neriplayer.data.local.playlist.system.FavoritesPlaylist
@@ -117,14 +118,22 @@ private data class PreparedServiceNotification(
     val renderInputs: PlaybackServiceNotificationRenderInputs,
 )
 
+private const val PAUSED_LYRIC_HOLD_MS = 1_500L
+
 internal class PlaybackServicePresentationOwner(
     private val source: PlaybackServicePresentationSource,
     private val port: PlaybackServicePresentationPort,
     private val artwork: PlaybackArtworkOwner,
     private val scope: CoroutineScope,
+    private val currentTimeMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val playbackStateThrottler = MediaSessionPlaybackStateThrottler()
     private val notificationPublication = PlaybackNotificationPublicationOwner(scope, port, ::withShareUrl)
+    // 暂停或音频焦点丢失后暂留歌词, 避免车机标题在歌名与歌词之间来回闪烁
+    private val lyricHoldLock = Any()
+    private var lyricHoldUntilMs = 0L
+    private var pauseHoldConsumed = false
+    private var pauseLyricRestoreJob: Job? = null
     private var lastMetadataSnapshot: PlaybackMetadataSnapshot? = null
     // 会话拒收过位图的封面, 同一封面后续只发布 URI, 避免每行歌词都重复失败的 Binder 事务
     private var rejectedArtworkCoverSource: String? = null
@@ -165,7 +174,15 @@ internal class PlaybackServicePresentationOwner(
         port.releaseSessionForDestroy()
     }
 
-    fun stopNotificationUpdates() = notificationPublication.cancel()
+    fun stopNotificationUpdates() {
+        notificationPublication.cancel()
+        synchronized(lyricHoldLock) {
+            pauseLyricRestoreJob?.cancel()
+            pauseLyricRestoreJob = null
+            lyricHoldUntilMs = 0L
+            pauseHoldConsumed = false
+        }
+    }
 
     fun buildBootstrapNotification(): Notification = port.buildBootstrapNotification()
 
@@ -328,6 +345,37 @@ internal class PlaybackServicePresentationOwner(
         val song = playback.song
         val artworkSnapshot = artwork.observe(song)
         val metadataInputs = source.metadata()
+        val now = currentTimeMillis()
+        val isPlaying = playback.enginePlaying || playback.roomPlaying
+        val effectiveIsPlaying = synchronized(lyricHoldLock) {
+            if (isPlaying) {
+                lyricHoldUntilMs = 0L
+                pauseHoldConsumed = false
+                pauseLyricRestoreJob?.cancel()
+                pauseLyricRestoreJob = null
+                true
+            } else if (lyricHoldUntilMs > 0L && now < lyricHoldUntilMs) {
+                true
+            } else {
+                val hasLyric = !metadataInputs.payload.lyric.isNullOrBlank() ||
+                    !metadataInputs.payload.translation.isNullOrBlank()
+                // 每次暂停只开启一次宽限, 超时后必须恢复歌名, 不能反复续期
+                if (!pauseHoldConsumed && hasLyric) {
+                    pauseHoldConsumed = true
+                    lyricHoldUntilMs = now + PAUSED_LYRIC_HOLD_MS
+                    pauseLyricRestoreJob?.cancel()
+                    pauseLyricRestoreJob = scope.launch {
+                        delay(PAUSED_LYRIC_HOLD_MS)
+                        updateMetadata()
+                    }
+                    true
+                } else {
+                    lyricHoldUntilMs = 0L
+                    pauseLyricRestoreJob = null
+                    false
+                }
+            }
+        }
         val text = serviceMetadataText(
             song = song,
             payload = metadataInputs.payload,
@@ -336,7 +384,7 @@ internal class PlaybackServicePresentationOwner(
             mode = bluetoothMode,
             normalAlbum = metadataInputs.album,
             colorOsLyricsEnabled = metadataInputs.colorOsLyricsEnabled,
-            isPlaying = playback.enginePlaying || playback.roomPlaying,
+            isPlaying = effectiveIsPlaying,
         )
         val snapshot = serviceMetadataSnapshot(
             song, text, artworkSnapshot, playback.queue.size, playback.queueIndex,

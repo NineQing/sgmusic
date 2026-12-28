@@ -62,7 +62,7 @@ class SyncArchiveValidationTest {
             SyncArchiveRecords.visit(ByteArrayInputStream(bytes), count, size) { _, _ -> }
         visit(record)
         assertTrue(runCatching { visit(record, count = 0) }.isFailure)
-        assertTrue(runCatching { visit(frame(17, byteArrayOf(1))) }.isFailure)
+        assertTrue(runCatching { visit(frame(19, byteArrayOf(1))) }.isFailure)
         assertTrue(runCatching { visit(record, size = 4) }.isFailure)
         assertTrue(runCatching { visit(frame(8, ByteArray(0), declared = -1)) }.isFailure)
         assertTrue(runCatching { visit(frame(8, ByteArray(0), declared = Int.MAX_VALUE)) }.isFailure)
