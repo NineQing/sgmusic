@@ -101,6 +101,28 @@ internal fun drawRoundedBitmap(
     }
 }
 
+internal fun drawShareAppIcon(
+    canvas: Canvas,
+    bitmap: Bitmap,
+    rect: RectF,
+    cornerRadius: Float,
+    ringColor: Int
+) {
+    drawRoundedBitmap(
+        canvas = canvas,
+        bitmap = bitmap,
+        rect = rect,
+        cornerRadius = cornerRadius,
+        alpha = 255
+    )
+    val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        color = ringColor
+    }
+    canvas.drawRoundRect(rect, cornerRadius, cornerRadius, ringPaint)
+}
+
 internal fun drawCover(
     canvas: Canvas,
     coverBitmap: Bitmap?,

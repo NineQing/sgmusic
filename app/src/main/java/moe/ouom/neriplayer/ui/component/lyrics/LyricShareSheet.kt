@@ -81,6 +81,7 @@ import moe.ouom.neriplayer.data.local.media.isLocalSong
 import moe.ouom.neriplayer.data.local.media.displayArtist
 import moe.ouom.neriplayer.data.local.media.displayName
 import moe.ouom.neriplayer.data.model.SongItem
+import moe.ouom.neriplayer.data.model.settings.appearance.ShareCardStyle
 import moe.ouom.neriplayer.ui.util.rememberSongDisplayCoverUrl
 import moe.ouom.neriplayer.ui.theme.NeriDesign
 import moe.ouom.neriplayer.ui.theme.cleanTintedAccent
@@ -92,20 +93,23 @@ import kotlin.math.roundToInt
 import android.graphics.Color as AndroidColor
 import moe.ouom.neriplayer.ui.feedback.startActivityOrShowUnavailable
 import moe.ouom.neriplayer.ui.share.averageColor
-import moe.ouom.neriplayer.ui.share.blendColor
 import moe.ouom.neriplayer.ui.share.boxBlur
 import moe.ouom.neriplayer.ui.share.buildImageShareIntent
+import moe.ouom.neriplayer.ui.share.currentShareCardStyle
 import moe.ouom.neriplayer.ui.share.drawCover
-import moe.ouom.neriplayer.ui.share.drawRoundedBitmap
+import moe.ouom.neriplayer.ui.share.drawShareAppIcon
 import moe.ouom.neriplayer.ui.share.drawSingleLine
 import moe.ouom.neriplayer.ui.share.loadShareCardAppIconBitmap
 import moe.ouom.neriplayer.ui.share.loadShareCardCoverBitmap
+import moe.ouom.neriplayer.ui.share.shareCardFallbackColors
+import moe.ouom.neriplayer.ui.share.shareCardOverlayColors
+import moe.ouom.neriplayer.ui.share.shareCardTheme
 import moe.ouom.neriplayer.ui.share.shareSongShareCard
+import moe.ouom.neriplayer.ui.share.ShareCardTheme
 import moe.ouom.neriplayer.ui.share.recycleBitmap
 
 private const val LyricShareCardSizePx = 1080
 private const val LyricShareCardCacheDir = "lyric_share_cards"
-private const val LyricShareCardBrand = "Timbre"
 private const val LyricShareCardCacheMaxFiles = 8
 private const val LyricShareCardCacheMinAgeMs = 5 * 60 * 1000L
 private const val LyricShareCardPreferredTextSizePx = 66f
@@ -540,6 +544,7 @@ private suspend fun createAndShareLyricCard(
     lyrics: List<LyricEntry>
 ) {
     val appContext = context.applicationContext
+    val style = currentShareCardStyle()
     val file = withContext(Dispatchers.IO) {
         var coverBitmap: Bitmap? = null
         var appIconBitmap: Bitmap? = null
@@ -550,7 +555,9 @@ private suspend fun createAndShareLyricCard(
                 song = song,
                 lyricsText = lyrics.joinToString(separator = "\n") { it.text },
                 coverBitmap = coverBitmap,
-                appIconBitmap = appIconBitmap
+                appIconBitmap = appIconBitmap,
+                brand = appContext.getString(CoreCommonR.string.app_name),
+                style = style
             )
             try {
                 saveLyricShareCard(appContext, bitmap, song)
@@ -576,12 +583,15 @@ private suspend fun createAndShareLyricCard(
     context.startActivityOrShowUnavailable(Intent.createChooser(sendIntent, null))
 }
 
-private fun drawLyricShareCard(
+internal fun drawLyricShareCard(
     song: SongItem,
     lyricsText: String,
     coverBitmap: Bitmap?,
-    appIconBitmap: Bitmap?
+    appIconBitmap: Bitmap?,
+    brand: String,
+    style: ShareCardStyle = ShareCardStyle.COVER
 ): Bitmap {
+    val theme = shareCardTheme(style)
     val size = LyricShareCardSizePx
     val width = size.toFloat()
     val height = size.toFloat()
@@ -593,7 +603,8 @@ private fun drawLyricShareCard(
     val lyricsLayout = buildLyricCardLayout(
         text = lyricsText,
         width = (width - padding * 2).roundToInt(),
-        maxHeight = lyricsMaxHeight
+        maxHeight = lyricsMaxHeight,
+        textColor = theme.titleColor
     )
 
     val bitmap = createBitmap(size, size)
@@ -601,12 +612,12 @@ private fun drawLyricShareCard(
         val canvas = Canvas(bitmap)
         val cardRect = RectF(0f, 0f, width, height)
         val cardPath = Path().apply {
-            addRoundRect(cardRect, 76f, 76f, Path.Direction.CW)
+            addRoundRect(cardRect, theme.lyricCornerRadius, theme.lyricCornerRadius, Path.Direction.CW)
         }
 
         canvas.withClip(cardPath) {
-            drawLyricCardBackground(this, cardRect, coverBitmap)
-            drawLyricCardBrand(this, padding, appIconBitmap)
+            drawLyricCardBackground(this, cardRect, coverBitmap, theme)
+            drawLyricCardBrand(this, padding, appIconBitmap, brand, theme)
             withTranslation(padding, lyricsTop) {
                 lyricsLayout.draw(this)
             }
@@ -622,7 +633,8 @@ private fun drawLyricShareCard(
                 coverBitmap = coverBitmap,
                 top = bottomBarTop,
                 height = bottomBarHeight,
-                padding = padding
+                padding = padding,
+                theme = theme
             )
         }
         bitmap
@@ -635,7 +647,8 @@ private fun drawLyricShareCard(
 private fun buildLyricCardLayout(
     text: String,
     width: Int,
-    maxHeight: Int
+    maxHeight: Int,
+    textColor: Int
 ): StaticLayout {
     var textSize = LyricShareCardPreferredTextSizePx
     var truncatedLayout: StaticLayout? = null
@@ -643,7 +656,7 @@ private fun buildLyricCardLayout(
         val lineSpacingExtra = lyricShareCardLineSpacing(textSize)
         val layout = buildLyricCardLayoutWithinHeight(
             text = text,
-            paint = lyricShareCardTextPaint(textSize),
+            paint = lyricShareCardTextPaint(textSize, textColor),
             width = width,
             maxHeight = maxHeight,
             lineSpacingExtra = lineSpacingExtra
@@ -655,9 +668,9 @@ private fun buildLyricCardLayout(
     return checkNotNull(truncatedLayout)
 }
 
-private fun lyricShareCardTextPaint(textSize: Float): TextPaint {
+private fun lyricShareCardTextPaint(textSize: Float, textColor: Int): TextPaint {
     return TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.WHITE
+        color = textColor
         this.textSize = textSize
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
@@ -735,31 +748,35 @@ private fun buildStaticLayout(
 private fun drawLyricCardBackground(
     canvas: Canvas,
     rect: RectF,
-    coverBitmap: Bitmap?
+    coverBitmap: Bitmap?,
+    theme: ShareCardTheme
 ) {
     val seedColor = coverBitmap?.averageColor() ?: AndroidColor.rgb(156, 148, 80)
     if (coverBitmap != null) {
         val blurredCover = buildBlurredCardBackground(coverBitmap, rect.width().roundToInt())
         try {
-            canvas.drawBitmap(blurredCover, null, rect, Paint(Paint.ANTI_ALIAS_FLAG))
+            val backdropPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                alpha = if (theme.style == ShareCardStyle.PAPER) 72 else 255
+            }
+            canvas.drawBitmap(blurredCover, null, rect, backdropPaint)
         } finally {
             recycleBitmap(blurredCover)
         }
     } else {
-        val startColor = blendColor(seedColor, AndroidColor.WHITE, 0.18f)
-        val endColor = blendColor(seedColor, AndroidColor.BLACK, 0.28f)
-        val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                rect.left,
-                rect.top,
-                rect.right,
-                rect.bottom,
-                intArrayOf(startColor, seedColor, endColor),
-                floatArrayOf(0f, 0.62f, 1f),
-                Shader.TileMode.CLAMP
-            )
-        }
-        canvas.drawRect(rect, backgroundPaint)
+        canvas.drawRect(
+            rect,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(
+                    rect.left,
+                    rect.top,
+                    rect.right,
+                    rect.bottom,
+                    shareCardFallbackColors(theme.style, seedColor),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+        )
     }
 
     canvas.drawRect(
@@ -770,12 +787,8 @@ private fun drawLyricCardBackground(
                 rect.top,
                 rect.right,
                 rect.bottom,
-                intArrayOf(
-                    AndroidColor.argb(86, 255, 255, 255),
-                    AndroidColor.argb(64, 0, 0, 0),
-                    AndroidColor.argb(118, 0, 0, 0)
-                ),
-                floatArrayOf(0f, 0.48f, 1f),
+                shareCardOverlayColors(theme.style),
+                floatArrayOf(0f, 0.42f, 0.78f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
@@ -785,33 +798,38 @@ private fun drawLyricCardBackground(
 private fun drawLyricCardBrand(
     canvas: Canvas,
     padding: Float,
-    appIconBitmap: Bitmap?
+    appIconBitmap: Bitmap?,
+    brand: String,
+    theme: ShareCardTheme
 ) {
     val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.argb(142, 255, 255, 255)
+        color = theme.brandColor
         textSize = 42f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
-    val iconSize = 48f
-    val iconTop = 84f
+    val iconSize = 56f
+    val iconTop = 80f
+    var textLeft = padding
     if (appIconBitmap != null) {
-        drawRoundedBitmap(
+        drawShareAppIcon(
             canvas = canvas,
             bitmap = appIconBitmap,
             rect = RectF(padding, iconTop, padding + iconSize, iconTop + iconSize),
-            cornerRadius = 12f,
-            alpha = 150
+            cornerRadius = theme.iconCornerRadius,
+            ringColor = theme.iconRingColor
         )
+        textLeft = padding + iconSize + 18f
     } else {
         val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = AndroidColor.argb(142, 255, 255, 255)
+            color = theme.brandColor
             style = Paint.Style.FILL
         }
         canvas.drawCircle(padding + 12f, 108f, 16f, iconPaint)
         canvas.drawCircle(padding + 38f, 92f, 9f, iconPaint)
         canvas.drawCircle(padding + 38f, 124f, 9f, iconPaint)
+        textLeft = padding + 48f + 18f
     }
-    canvas.drawText(LyricShareCardBrand, padding + iconSize + 18f, 124f, brandPaint)
+    canvas.drawText(brand, textLeft, iconTop + 42f, brandPaint)
 }
 
 private fun drawBlurredBottomBackdrop(
@@ -875,7 +893,8 @@ private fun drawSongInfoBar(
     coverBitmap: Bitmap?,
     top: Float,
     height: Float,
-    padding: Float
+    padding: Float,
+    theme: ShareCardTheme
 ) {
     canvas.drawRect(
         0f,
@@ -883,7 +902,7 @@ private fun drawSongInfoBar(
         LyricShareCardSizePx.toFloat(),
         top + height,
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = AndroidColor.argb(70, 255, 255, 255)
+            color = theme.bottomBarOverlay
         }
     )
 
@@ -892,12 +911,12 @@ private fun drawSongInfoBar(
     drawCover(canvas, coverBitmap, padding, coverTop, coverSize, song.displayName())
 
     val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.WHITE
+        color = theme.titleColor
         textSize = 46f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
     val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = AndroidColor.argb(224, 255, 255, 255)
+        color = theme.bodyColor
         textSize = 38f
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
     }

@@ -9,6 +9,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import moe.ouom.neriplayer.common.R as CoreCommonR
 import moe.ouom.neriplayer.data.model.SongItem
+import moe.ouom.neriplayer.data.model.settings.appearance.ShareCardStyle
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -122,6 +123,58 @@ class SongShareCardTest {
         } finally {
             cover.recycle()
         }
+    }
+
+    @Test
+    fun `each style uses its own scan hint and renders differently`() {
+        val hints = ShareCardStyle.entries.associateWith { style ->
+            buildSongShareCardContent(context, song(), shareUrl = null, style = style).scanHint
+        }
+        assertEquals(ShareCardStyle.entries.size, hints.values.toSet().size)
+        assertEquals(context.getString(CoreCommonR.string.song_share_scan_hint), hints[ShareCardStyle.COVER])
+
+        val cover = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.rgb(200, 40, 90))
+        }
+        try {
+            val samples = ShareCardStyle.entries.associateWith { style ->
+                val card = drawSongShareCard(
+                    content = content("https://music.163.com/#/song?id=42").copy(
+                        scanHint = hints.getValue(style)
+                    ),
+                    coverBitmap = cover,
+                    appIconBitmap = null,
+                    style = style
+                )
+                try {
+                    assertEquals(SongShareCardWidthPx, card.width)
+                    assertEquals(SongShareCardHeightPx, card.height)
+                    listOf(
+                        card.getPixel(540, 40),
+                        card.getPixel(540, 200),
+                        card.getPixel(540, 1300)
+                    )
+                } finally {
+                    recycleBitmap(card)
+                }
+            }
+            assertEquals(
+                "every style should tint its backdrop differently",
+                ShareCardStyle.entries.size,
+                samples.values.toSet().size
+            )
+        } finally {
+            cover.recycle()
+        }
+    }
+
+    @Test
+    fun `style storage round trips and falls back to cover`() {
+        ShareCardStyle.entries.forEach { style ->
+            assertEquals(style, ShareCardStyle.fromStorage(style.storageValue))
+        }
+        assertEquals(ShareCardStyle.COVER, ShareCardStyle.fromStorage(null))
+        assertEquals(ShareCardStyle.COVER, ShareCardStyle.fromStorage("unknown"))
     }
 
     @Test

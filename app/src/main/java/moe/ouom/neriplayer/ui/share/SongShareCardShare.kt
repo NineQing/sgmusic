@@ -13,6 +13,7 @@ import moe.ouom.neriplayer.common.R as CoreCommonR
 import moe.ouom.neriplayer.data.local.media.displayArtist
 import moe.ouom.neriplayer.data.local.media.displayName
 import moe.ouom.neriplayer.data.model.SongItem
+import moe.ouom.neriplayer.data.model.settings.appearance.ShareCardStyle
 import moe.ouom.neriplayer.ui.feedback.startActivityOrShowUnavailable
 
 internal const val SongShareCardCacheDirName = "song_share_cards"
@@ -61,10 +62,12 @@ internal suspend fun createSongShareCardFile(
     context: Context,
     song: SongItem,
     coverUrl: String?,
-    shareUrl: String?
+    shareUrl: String?,
+    style: ShareCardStyle? = null
 ): File = withContext(Dispatchers.IO) {
     val appContext = context.applicationContext
-    val content = buildSongShareCardContent(appContext, song, shareUrl)
+    val cardStyle = style ?: currentShareCardStyle()
+    val content = buildSongShareCardContent(appContext, song, shareUrl, cardStyle)
     var coverBitmap: Bitmap? = null
     var appIconBitmap: Bitmap? = null
     try {
@@ -73,7 +76,8 @@ internal suspend fun createSongShareCardFile(
         val bitmap = drawSongShareCard(
             content = content,
             coverBitmap = coverBitmap,
-            appIconBitmap = appIconBitmap
+            appIconBitmap = appIconBitmap,
+            style = cardStyle
         )
         try {
             saveSongShareCard(appContext, bitmap, song)
@@ -89,7 +93,8 @@ internal suspend fun createSongShareCardFile(
 internal fun buildSongShareCardContent(
     context: Context,
     song: SongItem,
-    shareUrl: String?
+    shareUrl: String?,
+    style: ShareCardStyle = ShareCardStyle.COVER
 ): SongShareCardContent {
     val meta = listOfNotNull(
         song.album.trim().takeIf { it.isNotEmpty() },
@@ -101,7 +106,7 @@ internal fun buildSongShareCardContent(
         meta = meta,
         brand = context.getString(CoreCommonR.string.app_name),
         shareUrl = shareUrl?.trim()?.takeIf { it.isNotEmpty() },
-        scanHint = context.getString(CoreCommonR.string.song_share_scan_hint)
+        scanHint = context.getString(shareCardTheme(style).scanHintRes)
     )
 }
 
