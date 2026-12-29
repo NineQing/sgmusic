@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +75,8 @@ internal fun WrappedScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    // 语言切换时需要重建资源读取，避免提示文案停留在旧语言（lint: LocalContextGetResourceValueCall）
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var selectedPeriod by remember { mutableStateOf(PlaybackStatsPeriod.YEAR) }
     var sharing by remember { mutableStateOf(false) }
@@ -108,7 +111,7 @@ internal fun WrappedScreen(
                                 if (result.isFailure) {
                                     AppFeedback.show(
                                         context,
-                                        context.getString(AppR.string.wrapped_share_failed)
+                                        resources.getString(AppR.string.wrapped_share_failed)
                                     )
                                 }
                             }
