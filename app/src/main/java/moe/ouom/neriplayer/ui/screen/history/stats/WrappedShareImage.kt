@@ -50,6 +50,7 @@ internal object WrappedShareImage {
             drawHeader(canvas, periodLabel)
             drawSummary(canvas, summary)
             drawTopTracks(canvas, summary.topTracks)
+            drawTopAlbums(canvas, summary.topAlbums)
             drawTopArtists(canvas, summary.topArtists)
 
             val file = writeCardFile(context, bitmap)
@@ -161,6 +162,38 @@ internal object WrappedShareImage {
         }
     }
 
+    private fun drawTopAlbums(canvas: Canvas, albums: List<WrappedAlbum>) {
+        if (albums.isEmpty()) return
+        val sectionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.WHITE
+            textSize = 46f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val itemPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.argb(225, 255, 255, 255)
+            textSize = 32f
+        }
+        val rankPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = AndroidColor.argb(150, 255, 255, 255)
+            textSize = 32f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+
+        canvas.drawText("最爱专辑", Padding, 900f, sectionPaint)
+        var y = 966f
+        albums.take(3).forEachIndexed { index, album ->
+            val artist = album.artist.trim().ifEmpty { UnknownArtistName }
+            canvas.drawText("${index + 1}", Padding, y, rankPaint)
+            canvas.drawText(
+                "${album.name} - $artist",
+                Padding + 60f,
+                y,
+                itemPaint
+            )
+            y += 50f
+        }
+    }
+
     private fun drawTopArtists(canvas: Canvas, artists: List<WrappedArtist>) {
         val sectionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.WHITE
@@ -204,7 +237,8 @@ internal data class WrappedShareSummary(
     val totalListenLabel: String,
     val trackCount: Long,
     val topTracks: List<TrackStat>,
-    val topArtists: List<WrappedArtist>
+    val topArtists: List<WrappedArtist>,
+    val topAlbums: List<WrappedAlbum> = emptyList()
 )
 
 internal const val WrappedShareTopLimit = 5

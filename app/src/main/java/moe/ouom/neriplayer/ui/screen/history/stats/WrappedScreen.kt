@@ -194,6 +194,14 @@ private fun WrappedContent(
             WrappedSummaryCard(state)
         }
         item {
+            WrappedStoryCard(state)
+        }
+        if (state.albums.isNotEmpty()) {
+            item {
+                WrappedAlbumWallSection(state.albums)
+            }
+        }
+        item {
             WrappedSectionTitle(stringResource(AppR.string.stats_top_tracks))
         }
         itemsIndexed(
@@ -403,7 +411,8 @@ private suspend fun shareWrappedSummary(
             totalListenLabel = formatListenDuration(state.summary.totalListenMs),
             trackCount = state.summary.trackCount,
             topTracks = state.tracks.take(WrappedShareTopLimit),
-            topArtists = state.artists.take(WrappedShareTopLimit)
+            topArtists = state.artists.take(WrappedShareTopLimit),
+            topAlbums = state.albums.take(WrappedAlbumTopLimit)
         )
     )
     val uri = FileProvider.getUriForFile(
