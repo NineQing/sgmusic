@@ -261,6 +261,10 @@ private fun lyricsCardIndex(targetId: String): Int {
         "setting:prefer_word_timed_lyrics",
         "setting:default_lyric_source" -> 1
         "setting:car_bluetooth_lyric_lead_ms",
+        "setting:car_ucar_lyrics_enabled",
+        "setting:external_bluetooth_lyrics_enabled",
+        "setting:external_bluetooth_translation_enabled",
+        "setting:bluetooth_metadata_mode" -> 5
         "setting:cloud_music_lyric_default_offset_ms",
         "setting:qq_music_lyric_default_offset_ms",
         "setting:kugou_lyric_default_offset_ms",
@@ -881,7 +885,8 @@ private val PageSearchAliases = mapOf(
     SettingsPage.Language to listOf("language", "locale", "international", "yuyan", "guojihua"),
     SettingsPage.ExternalLyrics to listOf(
         "floating", "desktop lyrics", "status bar", "island", "bluetooth", "lyricon", "amll",
-        "live update", "xuanfu", "zhuangtailan", "lingdongdao", "chaojidao"
+        "live update", "carwith", "jovi", "incar", "ucar", "car lyric",
+        "xuanfu", "zhuangtailan", "lingdongdao", "chaojidao", "cheji geci"
     ),
     SettingsPage.Motion to listOf("motion", "animation", "glass", "blur", "dynamic", "dongxiao", "mohu"),
     SettingsPage.Lyrics to listOf(
@@ -1070,6 +1075,10 @@ private val SettingSearchAliases = mapOf(
         "live activity",
         "always send",
         "bluetooth lyrics"
+    ),
+    "car_ucar_lyrics_enabled" to listOf(
+        "carwith", "jovi", "incar", "ucar", "iccoa", "car lyric",
+        "cheji geci", "cheji geci kaiguan", "车机歌词"
     ),
     "car_bluetooth_lyric_lead_ms" to listOf("car lyric lead", "bluetooth delay", "cheji geci tianqian", "cheji yanchi"),
     "cloud_music_lyric_default_offset_ms" to listOf("netease lyrics offset", "wy geci pianyi"),

@@ -124,6 +124,7 @@ fun AutoSettingsSwitchItems(
     scope: CoroutineScope,
     sectionScope: AutoSettingsSectionScope,
     excludedKeys: Set<String> = emptySet(),
+    includedKeys: Set<String>? = null,
     highlightTargetId: String? = null,
     highlightPulse: Int = 0,
     onHighlightFinished: (() -> Unit)? = null
@@ -133,6 +134,7 @@ fun AutoSettingsSwitchItems(
         scope = scope,
         section = sectionScope.key,
         excludedKeys = excludedKeys,
+        includedKeys = includedKeys,
         highlightTargetId = highlightTargetId,
         highlightPulse = highlightPulse,
         onHighlightFinished = onHighlightFinished
@@ -145,13 +147,15 @@ fun AutoSettingsSwitchItems(
     scope: CoroutineScope,
     section: String,
     excludedKeys: Set<String> = emptySet(),
+    includedKeys: Set<String>? = null,
     highlightTargetId: String? = null,
     highlightPulse: Int = 0,
     onHighlightFinished: (() -> Unit)? = null
 ) {
-    val bindings = remember(section, excludedKeys) {
+    val bindings = remember(section, excludedKeys, includedKeys) {
         AutoSettingsSwitchBindings.inSection(section)
             .filterNot { it.setting.keyName in unavailableSettingKeys || it.setting.keyName in excludedKeys }
+            .filter { includedKeys == null || it.setting.keyName in includedKeys }
     }
     bindings.forEach { binding ->
         key(binding.setting.keyName) {

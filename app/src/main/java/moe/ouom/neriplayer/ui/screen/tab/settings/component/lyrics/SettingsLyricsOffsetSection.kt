@@ -62,6 +62,12 @@ import moe.ouom.neriplayer.ui.settings.AutoSettingsSwitchItems
 import moe.ouom.neriplayer.ui.screen.tab.settings.page.MiuixSettingsSectionCard
 import moe.ouom.neriplayer.ui.screen.tab.settings.page.MiuixSettingsSectionIntro
 
+private val CarBluetoothSwitchKeys = setOf(
+    "external_bluetooth_lyrics_enabled",
+    "external_bluetooth_translation_enabled",
+    "car_ucar_lyrics_enabled"
+)
+
 @Composable
 internal fun SettingsLyricsSection(
     expanded: Boolean,
@@ -162,6 +168,7 @@ internal fun SettingsLyricsSection(
                     repository = autoSettingsRepository,
                     scope = scope,
                     sectionScope = AutoSettingsScopes.lyrics,
+                    excludedKeys = CarBluetoothSwitchKeys,
                     highlightTargetId = highlightTargetId,
                     highlightPulse = highlightPulse,
                     onHighlightFinished = onHighlightFinished
@@ -184,12 +191,6 @@ internal fun SettingsLyricsSection(
                     highlightTargetId = highlightTargetId,
                     highlightPulse = highlightPulse,
                     onHighlightFinished = onHighlightFinished,
-                )
-                BluetoothMetadataModeSetting(
-                    repository = settingsRepository,
-                    highlightTargetId = highlightTargetId,
-                    highlightPulse = highlightPulse,
-                    onHighlightFinished = onHighlightFinished
                 )
             }
             if (cardIndex == null) LyricsDetailGap(showHeader)
@@ -281,6 +282,39 @@ internal fun SettingsLyricsSection(
                     highlightPulse = highlightPulse,
                     onHighlightFinished = onHighlightFinished
                 )
+                Spacer(Modifier.height(12.dp))
+            }
+            if (cardIndex == null) LyricsDetailGap(showHeader)
+            if (shouldShowCard(4)) LyricsDetailCard(
+                showCard = !showHeader,
+                highlightPulse = highlightPulse,
+            ) {
+                lyricsAppearanceContent()
+            }
+            if (cardIndex == null) LyricsDetailGap(showHeader)
+            if (shouldShowCard(5)) LyricsDetailCard(
+                showCard = !showHeader,
+                highlightPulse = highlightPulse,
+            ) {
+                MiuixSettingsSectionIntro(
+                    title = stringResource(CoreCommonR.string.settings_car_bluetooth_section),
+                    description = stringResource(CoreCommonR.string.settings_car_bluetooth_section_desc)
+                )
+                AutoSettingsSwitchItems(
+                    repository = autoSettingsRepository,
+                    scope = scope,
+                    sectionScope = AutoSettingsScopes.lyrics,
+                    includedKeys = CarBluetoothSwitchKeys,
+                    highlightTargetId = highlightTargetId,
+                    highlightPulse = highlightPulse,
+                    onHighlightFinished = onHighlightFinished
+                )
+                BluetoothMetadataModeSetting(
+                    repository = settingsRepository,
+                    highlightTargetId = highlightTargetId,
+                    highlightPulse = highlightPulse,
+                    onHighlightFinished = onHighlightFinished
+                )
                 Spacer(Modifier.height(4.dp))
                 LyricsOffsetSliderListItem(
                     targetId = "setting:car_bluetooth_lyric_lead_ms",
@@ -294,13 +328,6 @@ internal fun SettingsLyricsSection(
                     onHighlightFinished = onHighlightFinished
                 )
                 Spacer(Modifier.height(12.dp))
-            }
-            if (cardIndex == null) LyricsDetailGap(showHeader)
-            if (shouldShowCard(4)) LyricsDetailCard(
-                showCard = !showHeader,
-                highlightPulse = highlightPulse,
-            ) {
-                lyricsAppearanceContent()
             }
         }
     }

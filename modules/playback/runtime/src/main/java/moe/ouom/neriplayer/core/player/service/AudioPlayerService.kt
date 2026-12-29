@@ -979,11 +979,10 @@ class AudioPlayerService : Service() {
                 }
         }
         serviceScope.launch {
-            PlayerManager.externalBluetoothLyricPayloadFlow.collectSafely(
-                "externalBluetoothLyricPayloadFlow"
-            ) {
-                refreshLyricMetadata()
-            }
+            kotlinx.coroutines.flow.combine(PlayerManager.externalBluetoothLyricPayloadFlow,
+                PlayerManager.externalBluetoothLyricLineFlow, PlayerManager.floatingTranslatedLyricLineFlow
+            ) { p, l, t -> Triple(p, l, t) }.distinctUntilChanged()
+                .collectSafely("externalBluetoothLyricFlow") { refreshLyricMetadata() }
         }
         serviceScope.observeColorOsLyricMetadata(
             PlayerManager.colorOsLyricTimelineFlow, PlayerManager.colorOsLockscreenLyricsEnabledFlow,

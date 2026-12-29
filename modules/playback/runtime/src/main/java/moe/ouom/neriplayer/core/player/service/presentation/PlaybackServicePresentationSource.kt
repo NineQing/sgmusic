@@ -1,6 +1,9 @@
 package moe.ouom.neriplayer.core.player.service.presentation
 
 import moe.ouom.neriplayer.data.identity.stableKey
+import moe.ouom.neriplayer.core.player.service.car.UCarLyricMetadata
+import moe.ouom.neriplayer.core.player.service.car.buildUCarLyricMetadata
+import moe.ouom.neriplayer.core.player.service.notification.serviceNotificationTitle
 import moe.ouom.neriplayer.data.sync.mapping.toSongItem
 
 import android.content.Context
@@ -9,6 +12,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import moe.ouom.neriplayer.data.model.settings.lyrics.BluetoothMetadataMode
 import moe.ouom.neriplayer.core.player.host.PlayerDependencies
 import moe.ouom.neriplayer.core.player.PlayerManager
+import moe.ouom.neriplayer.core.player.lyrics.externalLyricOffsetMs
 import moe.ouom.neriplayer.core.player.metadata.ExternalBluetoothLyricPayload
 import moe.ouom.neriplayer.data.model.playback.SleepTimerState
 import moe.ouom.neriplayer.data.local.media.LocalSongSupport
@@ -49,6 +53,7 @@ internal data class PlaybackServiceMetadataInputs(
     val album: String? = null,
     val colorOsLyricsEnabled: Boolean = false,
     val colorOsLyricInfo: String? = null,
+    val uCarLyricMetadata: UCarLyricMetadata? = null,
 )
 
 internal data class PlaybackServiceTimerInputs(
@@ -104,7 +109,23 @@ internal class AndroidPlaybackServicePresentationSource(
         album = metadataAlbum(),
         colorOsLyricsEnabled = PlayerManager.colorOsLockscreenLyricsEnabled,
         colorOsLyricInfo = currentColorOsLyricInfo(),
+        uCarLyricMetadata = currentUCarLyricMetadata(),
     )
+
+    private fun currentUCarLyricMetadata(): UCarLyricMetadata? {
+        if (!PlayerManager.carUcarLyricsEnabled) return null
+        val song = playbackSurfaceSong()
+        return buildUCarLyricMetadata(
+            title = serviceNotificationTitle(song),
+            songKey = song?.stableKey(),
+            lyrics = PlayerManager.externalBluetoothLyrics,
+            lyricSongKey = PlayerManager.externalBluetoothLyricsSongKey,
+            offsetMs = song?.let { PlayerManager.externalLyricOffsetMs(it) } ?: 0L,
+            currentLine = PlayerManager.externalBluetoothLyricLineFlow.value,
+            translationLine = PlayerManager.floatingTranslatedLyricLineFlow.value
+                .takeIf { PlayerManager.externalBluetoothTranslationEnabled },
+        )
+    }
 
     private fun currentColorOsLyricInfo(): String? {
         if (!PlayerManager.colorOsLockscreenLyricsEnabled) return null

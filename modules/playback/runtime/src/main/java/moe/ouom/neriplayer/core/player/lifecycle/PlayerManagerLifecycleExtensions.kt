@@ -473,6 +473,7 @@ private fun PlayerManager.applyInitialPlaybackPreferences(
         initialPlaybackPreferences.amllTtmlLyricDefaultOffsetMs
     externalBluetoothLyricsEnabled = false
     externalBluetoothTranslationEnabled = false
+    carUcarLyricsEnabled = false
     dynamicIslandLyricsEnabled = false
     amllLyricsEnabled = initialPlaybackPreferences.amllLyricsEnabled
     preferWordTimedLyrics = initialPlaybackPreferences.preferWordTimedLyrics
@@ -1305,6 +1306,12 @@ private fun PlayerManager.observePlaybackSettings() {
         }
     }
     ioScope.launch {
+        settingsRepo.carUcarLyricsEnabledFlow.collect { enabled ->
+            carUcarLyricsEnabled = enabled
+            syncExternalBluetoothLyrics(_currentSongFlow.value)
+        }
+    }
+    ioScope.launch {
         settingsRepo.dynamicIslandLyricsEnabledFlow.collect { enabled ->
             dynamicIslandLyricsEnabled = enabled
             syncExternalBluetoothLyrics(_currentSongFlow.value)
@@ -1889,6 +1896,7 @@ private fun PlayerManager.releaseMediaJobsAndLyrics(): Unit = synchronized(this)
     externalBluetoothLyricsSongKey = null
     externalBluetoothLyricsEnabled = false
     externalBluetoothTranslationEnabled = false
+    carUcarLyricsEnabled = false
     dynamicIslandLyricsEnabled = false
     floatingLyricsEnabled = false
     floatingLyricsShowTranslation = true

@@ -275,4 +275,8 @@
     <string name="settings_coloros_discarded">Configuration backup deleted</string>
     <string name="settings_car_bluetooth_lyric_lead">Car lyric lead time</string>
     <string name="settings_car_bluetooth_lyric_lead_desc">Bluetooth car head units often refresh metadata a few seconds late. Positive values send lyrics earlier to compensate; negative values delay them; 0 disables compensation. Only affects car/Bluetooth lyrics, not the on-screen player.</string>
+    <string name="settings_car_bluetooth_section">Car &amp; Bluetooth Lyrics</string>
+    <string name="settings_car_bluetooth_section_desc">Manage lyric output to Bluetooth devices and car head units. The uCar switch only takes effect on head units supporting CarWith / Jovi InCar.</string>
+    <string name="settings_car_ucar_lyrics_enabled">CarWith / Jovi InCar Lyrics (uCar)</string>
+    <string name="settings_car_ucar_lyrics_enabled_desc">Provide full-song and line-by-line lyrics via uCar (ICCOA) metadata. Only works on head units supporting this protocol; off by default.</string>
 </resources>

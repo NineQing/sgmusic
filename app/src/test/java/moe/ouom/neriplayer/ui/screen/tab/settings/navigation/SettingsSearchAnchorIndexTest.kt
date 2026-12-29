@@ -31,6 +31,16 @@ class SettingsSearchAnchorIndexTest {
     }
 
     @Test
+    fun carUcarLyricsSearchReachesTheCarBluetoothCard() {
+        val anchor = settingsSearchScrollAnchor(
+            SettingsPage.ExternalLyrics,
+            "setting:car_ucar_lyrics_enabled",
+        )
+
+        assertEquals(3, anchor.itemIndex)
+    }
+
+    @Test
     fun accountsSearchKeepsItsHeaderlessAnchorInBothStyles() {
         val anchor = settingsSearchScrollAnchor(SettingsPage.Accounts, "page:Accounts")
 

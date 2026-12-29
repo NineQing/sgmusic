@@ -449,6 +449,9 @@ class SettingsRepository(private val context: Context) {
     val externalBluetoothTranslationEnabledFlow: Flow<Boolean> =
         autoSettingsRepository.externalBluetoothTranslationEnabledFlow
 
+    val carUcarLyricsEnabledFlow: Flow<Boolean> =
+        autoSettingsRepository.carUcarLyricsEnabledFlow
+
     val bluetoothMetadataModeFlow: Flow<BluetoothMetadataMode> =
         settingFlow(AutoSettingsSchema.lyrics.bluetoothMetadataMode)
             .map(BluetoothMetadataMode::fromStorage)

@@ -275,4 +275,8 @@
     <string name="settings_coloros_discarded">配置备份已删除</string>
     <string name="settings_car_bluetooth_lyric_lead">车机歌词提前量</string>
     <string name="settings_car_bluetooth_lyric_lead_desc">蓝牙车机标题刷新通常有几秒延迟；正值让歌词提前发送以补偿，负值延后，0 为不补偿。仅影响车机/蓝牙歌词，不改变手机播放页。</string>
+    <string name="settings_car_bluetooth_section">车机与蓝牙歌词</string>
+    <string name="settings_car_bluetooth_section_desc">管理蓝牙外接设备与车机的歌词输出，其中 uCar 协议开关仅对支持 CarWith / Jovi InCar 等车机生效</string>
+    <string name="settings_car_ucar_lyrics_enabled">CarWith / Jovi InCar 车机歌词（uCar）</string>
+    <string name="settings_car_ucar_lyrics_enabled_desc">通过 uCar（ICCOA）元数据提供整首歌词与逐句滚动；仅在支持该协议的车机上生效，默认关闭</string>
 </resources>

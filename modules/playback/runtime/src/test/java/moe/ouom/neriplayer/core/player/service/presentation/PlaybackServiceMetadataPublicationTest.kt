@@ -8,6 +8,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import moe.ouom.neriplayer.core.player.metadata.ExternalBluetoothLyricPayload
+import moe.ouom.neriplayer.core.player.service.car.UCAR_METADATA_LYRICS_LINE
+import moe.ouom.neriplayer.core.player.service.car.UCAR_METADATA_LYRICS_STATUS
+import moe.ouom.neriplayer.core.player.service.car.UCAR_METADATA_LYRICS_WHOLE
+import moe.ouom.neriplayer.core.player.service.car.UCAR_METADATA_TITLE
+import moe.ouom.neriplayer.core.player.service.car.UCarLyricMetadata
 import moe.ouom.neriplayer.core.player.service.artwork.PlaybackArtworkOwner
 import moe.ouom.neriplayer.core.player.service.artwork.PlaybackArtworkSnapshot
 import moe.ouom.neriplayer.data.model.SongItem
@@ -99,6 +104,63 @@ class PlaybackServiceMetadataPublicationTest {
         assertEquals(3, port.attempts)
         assertNull(port.published.last().getString("lyricInfo"))
         assertNull(port.published.last().getString("oplus.media.config"))
+    }
+
+    @Test
+    fun `uCar keys publish alongside a stable standard title and update per line`() = runTest {
+        val source = FakeSource().apply {
+            uCarLyricMetadata = UCarLyricMetadata("Song", "[00:01.23]line one\n", "line one")
+        }
+        val port = RecordingPort(false)
+        val owner = owner(port, source, artworkFor("content://covers/a.jpg", smallArtwork("content://covers/a.jpg")))
+        owner.updateMetadata()
+        assertEquals(1, port.attempts)
+        val first = port.published.last()
+        assertEquals("Song", first.getString(MediaMetadata.METADATA_KEY_TITLE))
+        assertEquals("Song", first.getString(UCAR_METADATA_TITLE))
+        assertEquals("[00:01.23]line one\n", first.getString(UCAR_METADATA_LYRICS_WHOLE))
+        assertEquals("line one", first.getString(UCAR_METADATA_LYRICS_LINE))
+        assertEquals(0L, first.getLong(UCAR_METADATA_LYRICS_STATUS))
+
+        source.uCarLyricMetadata = UCarLyricMetadata("Song", "[00:01.23]line one\n", "line two")
+        owner.updateMetadata()
+        assertEquals(2, port.attempts)
+        assertEquals("Song", port.published.last().getString(UCAR_METADATA_TITLE))
+        assertEquals("line two", port.published.last().getString(UCAR_METADATA_LYRICS_LINE))
+        assertEquals("[00:01.23]line one\n", port.published.last().getString(UCAR_METADATA_LYRICS_WHOLE))
+    }
+
+    @Test
+    fun `uCar keys coexist with ColorOS lyricInfo within the parcel budget`() {
+        val whole = "[00:01.23]line\n".repeat(1000)
+        val snapshot = serviceMetadataSnapshot(
+            song,
+            serviceMetadataText(song, ExternalBluetoothLyricPayload(), null, false),
+            readyArtwork("cover"),
+        ).copy(
+            colorOsLyricInfo = "small lyric",
+            uCarLyricMetadata = UCarLyricMetadata("Song", whole, "line"),
+        )
+        val metadata = serviceMediaMetadata(snapshot, readyArtwork("cover"))
+        assertEquals("small lyric", metadata.getString("lyricInfo"))
+        assertEquals(whole, metadata.getString(UCAR_METADATA_LYRICS_WHOLE))
+        assertTrue(parcelSize(metadata) <= 512 * 1024)
+    }
+
+    @Test
+    fun `uCar oversize parcel drops bitmaps but retains lyric keys`() = runTest {
+        val whole = "[00:01.23]".repeat(6000) + "词\n"
+        val source = FakeSource().apply {
+            uCarLyricMetadata = UCarLyricMetadata("Song", whole, "line")
+        }
+        val port = RecordingPort(false)
+        val owner = owner(port, source, artworkFor("cover", readyArtwork("cover")))
+        owner.updateMetadata()
+        val published = port.published.last()
+        assertEquals(whole, published.getString(UCAR_METADATA_LYRICS_WHOLE))
+        assertEquals("line", published.getString(UCAR_METADATA_LYRICS_LINE))
+        assertNull(published.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART))
+        assertTrue(parcelSize(published) <= 512 * 1024)
     }
 
     @Test
@@ -324,6 +386,7 @@ class PlaybackServiceMetadataPublicationTest {
         var payload = ExternalBluetoothLyricPayload()
         var colorOsLyricsEnabled = false
         var colorOsLyricInfo: String? = null
+        var uCarLyricMetadata: UCarLyricMetadata? = null
 
         override fun playback() = PlaybackServicePlaybackSnapshot(
             song = song,
@@ -338,7 +401,14 @@ class PlaybackServiceMetadataPublicationTest {
             audioRouteMuted = false,
             playbackSpeed = 1f,
         )
-        override fun metadata() = PlaybackServiceMetadataInputs(payload, null, forceSendLyrics = true, colorOsLyricsEnabled = colorOsLyricsEnabled, colorOsLyricInfo = colorOsLyricInfo)
+        override fun metadata() = PlaybackServiceMetadataInputs(
+            payload,
+            null,
+            forceSendLyrics = true,
+            colorOsLyricsEnabled = colorOsLyricsEnabled,
+            colorOsLyricInfo = colorOsLyricInfo,
+            uCarLyricMetadata = uCarLyricMetadata,
+        )
         override fun timer() = PlaybackServiceTimerInputs(SleepTimerState(), "")
         override fun favoriteSongKeys() = emptySet<String>()
         override fun localPlaylistsReady() = true

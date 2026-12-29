@@ -1623,6 +1623,19 @@ object AutoSettingsSchema {
         )
 
         @AutoSetting(
+            key = "car_ucar_lyrics_enabled",
+            type = SettingValueType.Boolean,
+            defaultBoolean = false,
+            order = 31,
+            ui = SettingUiType.Switch
+        )
+        val carUcarLyricsEnabled = autoSetting(
+            titleRes = CoreCommonR.string.settings_car_ucar_lyrics_enabled,
+            descriptionRes = CoreCommonR.string.settings_car_ucar_lyrics_enabled_desc,
+            icon = AutoSettingIcon.BluetoothAudio
+        )
+
+        @AutoSetting(
             key = "bluetooth_metadata_mode",
             type = SettingValueType.String,
             defaultString = "song_and_lyrics",

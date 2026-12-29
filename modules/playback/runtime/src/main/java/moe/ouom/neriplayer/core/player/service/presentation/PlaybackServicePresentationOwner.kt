@@ -36,6 +36,7 @@ import moe.ouom.neriplayer.data.model.stableKey
 import moe.ouom.neriplayer.core.player.presentation.widget.PlaybackWidgetState
 import moe.ouom.neriplayer.core.player.presentation.widget.playbackWidgetPresentationChanged
 import moe.ouom.neriplayer.core.player.presentation.widget.shouldPartiallyUpdatePlaybackWidgetProgress
+import moe.ouom.neriplayer.core.player.service.car.UCarLyricMetadata
 import moe.ouom.neriplayer.core.player.service.car.carQueueItemId
 import moe.ouom.neriplayer.core.player.service.car.CAR_ACTION_TOGGLE_SHUFFLE
 import moe.ouom.neriplayer.core.player.service.car.CAR_ACTION_CYCLE_REPEAT
@@ -73,6 +74,7 @@ internal data class PlaybackMetadataSnapshot(
     val numTracks: Long = 0L,
     val artworkUri: String? = null,
     val colorOsLyricInfo: String? = null,
+    val uCarLyricMetadata: UCarLyricMetadata? = null,
 )
 
 internal fun resolveServicePlaybackState(snapshot: PlaybackServicePlaybackSnapshot): Int = when {
@@ -138,6 +140,7 @@ internal class PlaybackServicePresentationOwner(
     // 会话拒收过位图的封面, 同一封面后续只发布 URI, 避免每行歌词都重复失败的 Binder 事务
     private var rejectedArtworkCoverSource: String? = null
     private var metadataFailureLogged = false
+    private var lastMetadataDispatchElapsedMs: Long? = null
     private var lyricNotificationRepostPending = false
     private var lastWidgetState: PlaybackWidgetState? = null
     private var favoriteSongKeys: Set<String> = emptySet()
@@ -386,30 +389,56 @@ internal class PlaybackServicePresentationOwner(
             colorOsLyricsEnabled = metadataInputs.colorOsLyricsEnabled,
             isPlaying = effectiveIsPlaying,
         )
+        val uCarMetadata = metadataInputs.uCarLyricMetadata?.let {
+            if (effectiveIsPlaying) it else it.copy(lyricsLine = null)
+        }
         val snapshot = serviceMetadataSnapshot(
             song, text, artworkSnapshot, playback.queue.size, playback.queueIndex,
             carArtwork.observe(song, artworkSnapshot),
             serviceMetadataMediaId(song, playback.queue, playback.queueIndex),
             metadataInputs.colorOsLyricInfo.takeIf { metadataInputs.colorOsLyricsEnabled },
+            uCarMetadata,
         )
         if (snapshot == lastMetadataSnapshot) return false
         lastMetadataSnapshot = snapshot
+        NPLogger.d(
+            "NERI-APS",
+            "car lyric snapshot changed: lyric=${metadataInputs.payload.lyric}, " +
+                "translation=${metadataInputs.payload.translation}, device=${metadataInputs.audioDeviceType}, " +
+                "effectiveIsPlaying=$effectiveIsPlaying, title=${snapshot.title}, " +
+                "uCarLine=${snapshot.uCarLyricMetadata?.lyricsLine}"
+        )
         publishMetadata(snapshot, artworkSnapshot)
         return true
     }
 
     private fun publishMetadata(snapshot: PlaybackMetadataSnapshot, artworkSnapshot: PlaybackArtworkSnapshot) {
         if (snapshot.coverSource == null || snapshot.coverSource != rejectedArtworkCoverSource) {
-            val failure = runCatching { port.setMetadata(serviceMediaMetadata(snapshot, artworkSnapshot)) }
-                .exceptionOrNull() ?: return
+            val failure = runCatching {
+                logMetadataDispatch("with_bitmaps", snapshot.title)
+                port.setMetadata(serviceMediaMetadata(snapshot, artworkSnapshot))
+            }.exceptionOrNull() ?: return
             rejectedArtworkCoverSource = snapshot.coverSource
             logMetadataFailureOnce("media session rejected artwork metadata, retry without bitmaps", failure)
         }
-        runCatching { port.setMetadata(serviceMediaMetadata(snapshot, artworkSnapshot, includeBitmaps = false)) }
-            .onFailure { failure ->
-                lastMetadataSnapshot = null
-                logMetadataFailureOnce("media session rejected metadata without bitmaps", failure)
-            }
+        runCatching {
+            logMetadataDispatch("no_bitmaps", snapshot.title)
+            port.setMetadata(serviceMediaMetadata(snapshot, artworkSnapshot, includeBitmaps = false))
+        }.onFailure { failure ->
+            lastMetadataSnapshot = null
+            logMetadataFailureOnce("media session rejected metadata without bitmaps", failure)
+        }
+    }
+
+    private fun logMetadataDispatch(mode: String, title: String) {
+        val nowElapsedMs = port.elapsedRealtime()
+        val intervalMs = lastMetadataDispatchElapsedMs?.let { nowElapsedMs - it }
+        lastMetadataDispatchElapsedMs = nowElapsedMs
+        NPLogger.d(
+            "NERI-APS",
+            "car lyric metadata publish: mode=$mode, title=$title, " +
+                "intervalSinceLastDispatchMs=$intervalMs, wall=${currentTimeMillis()}"
+        )
     }
 
     private fun logMetadataFailureOnce(message: String, failure: Throwable) {

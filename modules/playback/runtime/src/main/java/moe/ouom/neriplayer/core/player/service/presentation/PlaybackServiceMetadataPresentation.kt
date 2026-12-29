@@ -16,6 +16,8 @@ import moe.ouom.neriplayer.data.identity.playbackVisualKey
 import moe.ouom.neriplayer.data.identity.stableKey
 import moe.ouom.neriplayer.core.player.audio.isBluetoothOutputType
 import moe.ouom.neriplayer.data.model.settings.lyrics.BluetoothMetadataMode
+import moe.ouom.neriplayer.core.player.service.car.UCarLyricMetadata
+import moe.ouom.neriplayer.core.player.service.car.addUCarLyricMetadata
 import moe.ouom.neriplayer.core.player.service.car.library.CarMediaIds
 import java.util.IdentityHashMap
 
@@ -94,6 +96,7 @@ internal fun serviceMetadataSnapshot(
     artworkUri: String? = null,
     mediaId: String? = null,
     colorOsLyricInfo: String? = null,
+    uCarLyricMetadata: UCarLyricMetadata? = null,
 ): PlaybackMetadataSnapshot = PlaybackMetadataSnapshot(
     songKey = song?.playbackVisualKey(),
     title = text.title,
@@ -110,6 +113,7 @@ internal fun serviceMetadataSnapshot(
     numTracks = queueSize.toLong(),
     artworkUri = artworkUri,
     colorOsLyricInfo = colorOsLyricInfo,
+    uCarLyricMetadata = uCarLyricMetadata,
 )
 
 internal fun serviceMediaMetadata(
@@ -134,12 +138,27 @@ internal fun serviceMediaMetadata(
     addOptionalAlbum(builder, snapshot.album)
     addOptionalDescription(builder, snapshot.displayDescription)
     addArtworkUri(builder, snapshot.artworkUri)
+    val hasUCarExtras = addUCarLyricMetadata(builder, snapshot.uCarLyricMetadata)
     val baseline = builder.build()
-    val lyricInfo = snapshot.colorOsLyricInfo ?: return baseline
+    val lyricInfo = snapshot.colorOsLyricInfo
+    if (lyricInfo == null) {
+        return if (hasUCarExtras && !fitsColorOsMetadataBudget(baseline)) {
+            fitUCarMetadataArtwork(baseline)
+        } else {
+            baseline
+        }
+    }
     val candidate = builder.putString("lyricInfo", lyricInfo)
         .putString("oplus.media.config", "1")
         .build()
     return if (fitsColorOsMetadataBudget(candidate)) candidate else fitColorOsMetadataArtwork(candidate, baseline)
+}
+
+private fun fitUCarMetadataArtwork(metadata: MediaMetadata): MediaMetadata {
+    val withoutBitmaps = MediaMetadata.Builder(metadata).apply {
+        COLOR_OS_METADATA_BITMAP_KEYS.forEach { putBitmap(it, null) }
+    }.build()
+    return if (fitsColorOsMetadataBudget(withoutBitmaps)) withoutBitmaps else metadata
 }
 
 private fun fitColorOsMetadataArtwork(candidate: MediaMetadata, baseline: MediaMetadata): MediaMetadata {

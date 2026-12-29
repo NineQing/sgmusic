@@ -168,7 +168,7 @@ private suspend fun PlayerManager.loadExternalTranslatedLyrics(
     }
 }
 
-private fun PlayerManager.externalLyricOffsetMs(song: SongItem): Long = resolveEffectiveLyricOffsetMs(
+internal fun PlayerManager.externalLyricOffsetMs(song: SongItem): Long = resolveEffectiveLyricOffsetMs(
     lyricSource = song.matchedLyricSource,
     cloudMusicDefaultOffsetMs = cloudMusicLyricDefaultOffsetMs,
     qqMusicDefaultOffsetMs = qqMusicLyricDefaultOffsetMs,
@@ -245,6 +245,12 @@ internal fun PlayerManager.updateExternalBluetoothLyricLine(positionMs: Long): U
     )
 
     if (_externalBluetoothLyricLineFlow.value != line) {
+        NPLogger.d(
+            "NERI-PlayerManager",
+            "car lyric line changed: line=$line, positionMs=$positionMs, " +
+                "metadataPositionMs=$metadataPositionMs, offsetMs=$lyricOffsetMs, " +
+                "leadMs=$carBluetoothLyricLeadMs, song=${song.name}"
+        )
         _externalBluetoothLyricLineFlow.value = line
     }
     if (_floatingTranslatedLyricLineFlow.value != translatedLine) {
@@ -288,6 +294,7 @@ private fun PlayerManager.clearFloatingTranslatedLyricLine() {
 private fun PlayerManager.shouldProvideExternalLyricLine(): Boolean {
     return externalBluetoothLyricsEnabled ||
         externalBluetoothTranslationEnabled ||
+        carUcarLyricsEnabled ||
         dynamicIslandLyricsEnabled ||
         colorOsLockscreenLyricsEnabled ||
         xiaomiSuperIslandLyricEnabled ||
@@ -336,8 +343,9 @@ internal fun shouldProvideExternalTranslatedLyricLine(
 internal fun PlayerManager.isExternalBluetoothLyricCadenceActive(): Boolean {
     val deviceType = _currentAudioDevice.value?.type
     val hasBluetoothOutput = deviceType != null && isBluetoothOutputType(deviceType)
-    return (dynamicIslandLyricsEnabled || xiaomiSuperIslandLyricEnabled || liveUpdateLyricEnabled || hasBluetoothOutput) &&
-        (externalBluetoothLyricsEnabled || externalBluetoothTranslationEnabled ||
+    return (dynamicIslandLyricsEnabled || xiaomiSuperIslandLyricEnabled || liveUpdateLyricEnabled ||
+        hasBluetoothOutput || carUcarLyricsEnabled) &&
+        (externalBluetoothLyricsEnabled || externalBluetoothTranslationEnabled || carUcarLyricsEnabled ||
             dynamicIslandLyricsEnabled || xiaomiSuperIslandLyricEnabled || liveUpdateLyricEnabled) &&
         externalBluetoothLyrics.isNotEmpty()
 }

@@ -464,6 +464,7 @@ object PlayerManager {
     internal var statusBarLyricsEnable = false
     internal var externalBluetoothLyricsEnabled = false
     internal var externalBluetoothTranslationEnabled = false
+    internal var carUcarLyricsEnabled = false
     internal var carBluetoothLyricLeadMs = 0L
     internal var dynamicIslandLyricsEnabled = false
     internal val colorOsLockscreenLyricsEnabledFlow = MutableStateFlow(false)
@@ -505,7 +506,6 @@ object PlayerManager {
     @Volatile
     internal var usbExclusiveFloatingKeepAliveEnabled = false
     internal var allowMixedPlaybackEnabled = false
-
     internal val queueStore = PlayerQueueStateStore(AppQueueSongIdentity)
     internal val queueEdits = PlayerQueueEditOwner(AppQueueSongIdentity)
     internal val queueSessionBindings = PlayerQueueSessionBindings(queueStore)
