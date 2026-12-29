@@ -19,4 +19,7 @@
     <cache-path
         name="wrapped_share_cards"
         path="wrapped_share_cards/" />
+    <cache-path
+        name="song_share_cards"
+        path="song_share_cards/" />
 </paths>
