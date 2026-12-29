@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.ouom.neriplayer.data.model.stats.TrackStat
 import java.io.File
+import moe.ouom.neriplayer.R as AppR
+import moe.ouom.neriplayer.common.R as CoreCommonR
 
 /**
  * 听歌总结分享卡片。
@@ -37,6 +39,16 @@ internal object WrappedShareImage {
         periodLabel: String,
         summary: WrappedShareSummary
     ): File = withContext(Dispatchers.IO) {
+        val labels = WrappedShareLabels(
+            brand = context.getString(CoreCommonR.string.app_name),
+            title = context.getString(AppR.string.wrapped_share_card_title, periodLabel),
+            playsUnit = context.getString(AppR.string.wrapped_share_plays_unit),
+            listenLabel = context.getString(AppR.string.wrapped_share_listen_label),
+            tracksUnit = context.getString(AppR.string.wrapped_share_tracks_unit),
+            topTracks = context.getString(AppR.string.stats_top_tracks),
+            topAlbums = context.getString(AppR.string.wrapped_story_album_label),
+            topArtists = context.getString(AppR.string.wrapped_top_artists)
+        )
         val bitmap = createBitmap(CardWidth, CardHeight)
         try {
             val canvas = Canvas(bitmap)
@@ -47,11 +59,11 @@ internal object WrappedShareImage {
             canvas.clipPath(cardPath)
 
             drawBackground(canvas, cardRect)
-            drawHeader(canvas, periodLabel)
-            drawSummary(canvas, summary)
-            drawTopTracks(canvas, summary.topTracks)
-            drawTopAlbums(canvas, summary.topAlbums)
-            drawTopArtists(canvas, summary.topArtists)
+            drawHeader(canvas, labels)
+            drawSummary(canvas, summary, labels)
+            drawTopTracks(canvas, summary.topTracks, labels)
+            drawTopAlbums(canvas, summary.topAlbums, labels)
+            drawTopArtists(canvas, summary.topArtists, labels)
 
             val file = writeCardFile(context, bitmap)
             bitmap.recycle()
@@ -94,23 +106,23 @@ internal object WrappedShareImage {
         canvas.drawRect(rect, glowPaint)
     }
 
-    private fun drawHeader(canvas: Canvas, periodLabel: String) {
+    private fun drawHeader(canvas: Canvas, labels: WrappedShareLabels) {
         val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.argb(160, 255, 255, 255)
             textSize = 40f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("拾光音乐", Padding, 130f, brandPaint)
+        canvas.drawText(labels.brand, Padding, 130f, brandPaint)
 
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.WHITE
             textSize = 82f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
-        canvas.drawText("$periodLabel 听歌总结", Padding, 236f, titlePaint)
+        canvas.drawText(labels.title, Padding, 236f, titlePaint)
     }
 
-    private fun drawSummary(canvas: Canvas, summary: WrappedShareSummary) {
+    private fun drawSummary(canvas: Canvas, summary: WrappedShareSummary, labels: WrappedShareLabels) {
         val valuePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.WHITE
             textSize = 68f
@@ -123,16 +135,16 @@ internal object WrappedShareImage {
 
         val columnWidth = (CardWidth - Padding * 2) / 3f
         canvas.drawText(summary.totalPlayCount.toString(), Padding, 360f, valuePaint)
-        canvas.drawText("次播放", Padding, 408f, labelPaint)
+        canvas.drawText(labels.playsUnit, Padding, 408f, labelPaint)
 
         canvas.drawText(summary.totalListenLabel, Padding + columnWidth, 360f, valuePaint)
-        canvas.drawText("累计收听", Padding + columnWidth, 408f, labelPaint)
+        canvas.drawText(labels.listenLabel, Padding + columnWidth, 408f, labelPaint)
 
         canvas.drawText(summary.trackCount.toString(), Padding + columnWidth * 2, 360f, valuePaint)
-        canvas.drawText("首歌曲", Padding + columnWidth * 2, 408f, labelPaint)
+        canvas.drawText(labels.tracksUnit, Padding + columnWidth * 2, 408f, labelPaint)
     }
 
-    private fun drawTopTracks(canvas: Canvas, tracks: List<TrackStat>) {
+    private fun drawTopTracks(canvas: Canvas, tracks: List<TrackStat>, labels: WrappedShareLabels) {
         val sectionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.WHITE
             textSize = 46f
@@ -148,7 +160,7 @@ internal object WrappedShareImage {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
-        canvas.drawText("最常播放", Padding, 520f, sectionPaint)
+        canvas.drawText(labels.topTracks, Padding, 520f, sectionPaint)
         var y = 590f
         tracks.take(WrappedShareTopLimit).forEachIndexed { index, track ->
             canvas.drawText("${index + 1}", Padding, y, rankPaint)
@@ -162,7 +174,7 @@ internal object WrappedShareImage {
         }
     }
 
-    private fun drawTopAlbums(canvas: Canvas, albums: List<WrappedAlbum>) {
+    private fun drawTopAlbums(canvas: Canvas, albums: List<WrappedAlbum>, labels: WrappedShareLabels) {
         if (albums.isEmpty()) return
         val sectionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.WHITE
@@ -179,7 +191,7 @@ internal object WrappedShareImage {
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
 
-        canvas.drawText("最爱专辑", Padding, 900f, sectionPaint)
+        canvas.drawText(labels.topAlbums, Padding, 900f, sectionPaint)
         var y = 966f
         albums.take(3).forEachIndexed { index, album ->
             val artist = album.artist.trim().ifEmpty { UnknownArtistName }
@@ -194,7 +206,7 @@ internal object WrappedShareImage {
         }
     }
 
-    private fun drawTopArtists(canvas: Canvas, artists: List<WrappedArtist>) {
+    private fun drawTopArtists(canvas: Canvas, artists: List<WrappedArtist>, labels: WrappedShareLabels) {
         val sectionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = AndroidColor.WHITE
             textSize = 46f
@@ -206,7 +218,7 @@ internal object WrappedShareImage {
         }
 
         val sectionTop = CardHeight - Padding - 320f
-        canvas.drawText("最爱艺人", Padding, sectionTop, sectionPaint)
+        canvas.drawText(labels.topArtists, Padding, sectionTop, sectionPaint)
         var y = sectionTop + 70f
         artists.take(WrappedShareTopLimit).forEachIndexed { index, artist ->
             canvas.drawText("${index + 1}. ${artist.name}", Padding, y, itemPaint)
@@ -227,9 +239,41 @@ internal object WrappedShareImage {
         file.outputStream().use { output ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 95, output)
         }
+        wrappedShareCardFilesToDelete(
+            files = dir.listFiles()?.toList().orEmpty(),
+            nowMs = System.currentTimeMillis()
+        ).forEach { it.delete() }
         return file
     }
 }
+
+private data class WrappedShareLabels(
+    val brand: String,
+    val title: String,
+    val playsUnit: String,
+    val listenLabel: String,
+    val tracksUnit: String,
+    val topTracks: String,
+    val topAlbums: String,
+    val topArtists: String
+)
+
+internal fun wrappedShareCardFilesToDelete(
+    files: List<File>,
+    nowMs: Long,
+    maxFiles: Int = WrappedShareCardCacheMaxFiles,
+    minAgeMs: Long = WrappedShareCardCacheMinAgeMs
+): List<File> {
+    require(maxFiles >= 0) { "Maximum cached wrapped cards must not be negative" }
+    require(minAgeMs >= 0L) { "Minimum cached wrapped card age must not be negative" }
+    return files
+        .sortedByDescending { it.lastModified() }
+        .drop(maxFiles)
+        .filter { file -> nowMs - file.lastModified() >= minAgeMs }
+}
+
+internal const val WrappedShareCardCacheMaxFiles = 8
+internal const val WrappedShareCardCacheMinAgeMs = 5 * 60 * 1000L
 
 /** 分享卡片需要的数据快照。 */
 internal data class WrappedShareSummary(

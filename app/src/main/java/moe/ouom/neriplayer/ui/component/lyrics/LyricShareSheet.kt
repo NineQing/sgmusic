@@ -96,6 +96,7 @@ import java.io.File
 import kotlin.math.roundToInt
 import android.graphics.Color as AndroidColor
 import moe.ouom.neriplayer.ui.feedback.startActivityOrShowUnavailable
+import moe.ouom.neriplayer.ui.share.buildImageShareIntent
 
 private const val LyricShareCardSizePx = 1080
 private const val LyricShareCardCacheDir = "lyric_share_cards"
@@ -266,8 +267,7 @@ fun LyricShareSheet(
                                     context = context,
                                     song = song,
                                     coverUrl = coverUrl,
-                                    lyrics = selectedLines,
-                                    queue = queue
+                                    lyrics = selectedLines
                                 )
                             }
                             result.onFailure {
@@ -525,8 +525,7 @@ private suspend fun createAndShareLyricCard(
     context: Context,
     song: SongItem,
     coverUrl: String?,
-    lyrics: List<LyricEntry>,
-    queue: List<SongItem>
+    lyrics: List<LyricEntry>
 ) {
     val appContext = context.applicationContext
     val file = withContext(Dispatchers.IO) {
@@ -556,15 +555,12 @@ private suspend fun createAndShareLyricCard(
         "${context.packageName}.fileprovider",
         file
     )
-    val shareText = buildLyricCardShareText(song, queue)
-    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, shareText)
-        putExtra(Intent.EXTRA_TITLE, song.displayName())
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        clipData = ClipData.newUri(context.contentResolver, file.name, uri)
-    }
+    val sendIntent = buildImageShareIntent(
+        context = context,
+        uri = uri,
+        fileName = file.name,
+        title = song.displayName()
+    )
     context.startActivityOrShowUnavailable(Intent.createChooser(sendIntent, null))
 }
 
@@ -1119,16 +1115,6 @@ private fun boxBlurPass(
     }
 }
 
-private fun buildLyricCardShareText(
-    song: SongItem,
-    queue: List<SongItem>
-): String {
-    val titleLine = "${song.displayName()} - ${song.displayArtist()}"
-    if (song.isLocalSong()) return titleLine
-    val shareUrl = buildRemoteSongShareUrl(song, queue)
-    return if (shareUrl.isNullOrBlank()) titleLine else "$titleLine\n$shareUrl"
-}
-
 private fun drawSingleLine(
     canvas: Canvas,
     text: String,
@@ -1154,8 +1140,12 @@ private fun saveLyricShareCard(
     val dir = File(context.cacheDir, LyricShareCardCacheDir).apply {
         if (!exists()) mkdirs()
     }
-    val safeId = "${song.id}-${System.currentTimeMillis()}"
-    val file = File(dir, "neriplayer-lyrics-$safeId.png")
+    val safeId = song.id.toString()
+        .map { ch -> if (ch.isLetterOrDigit() || ch == '-' || ch == '_') ch else '_' }
+        .joinToString("")
+        .take(48)
+        .ifBlank { "song" }
+    val file = File(dir, "neriplayer-lyrics-$safeId-${System.currentTimeMillis()}.png")
     file.outputStream().use { output ->
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)
     }

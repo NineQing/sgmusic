@@ -330,10 +330,8 @@ class LyricShareSheetComposeTest {
         assertEquals("image/png", remoteTarget.type)
         @Suppress("DEPRECATION")
         assertNotNull(remoteTarget.getParcelableExtra(Intent.EXTRA_STREAM))
-        assertEquals(
-            "Share Song - Share Artist\nhttps://music.youtube.com/watch?v=abc123XYZ_0",
-            remoteTarget.getStringExtra(Intent.EXTRA_TEXT)
-        )
+        assertEquals(null, remoteTarget.getStringExtra(Intent.EXTRA_TEXT))
+        assertNotNull(remoteTarget.clipData)
         val firstCard = File(context.cacheDir, "lyric_share_cards").listFiles().orEmpty().single()
         assertTrue(firstCard.length() > 0L)
 
@@ -343,7 +341,7 @@ class LyricShareSheetComposeTest {
         awaitDismissOrMessage(expectedDismissCount = 2)
 
         assertEquals(emptyList<String>(), messages)
-        assertEquals("Share Song - Share Artist", lastChooserTarget().getStringExtra(Intent.EXTRA_TEXT))
+        assertEquals(null, lastChooserTarget().getStringExtra(Intent.EXTRA_TEXT))
         val cards = File(context.cacheDir, "lyric_share_cards").listFiles().orEmpty()
         assertEquals(2, cards.size)
         assertTrue(firstCard in cards)

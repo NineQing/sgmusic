@@ -54,6 +54,11 @@
     <string name="wrapped_top_artists">最爱艺人</string>
     <string name="wrapped_share">分享听歌总结</string>
     <string name="wrapped_share_text">这是我的听歌总结</string>
+    <string name="wrapped_share_failed">生成分享图片失败，请重试</string>
+    <string name="wrapped_share_card_title">%1$s 听歌总结</string>
+    <string name="wrapped_share_plays_unit">次播放</string>
+    <string name="wrapped_share_listen_label">累计收听</string>
+    <string name="wrapped_share_tracks_unit">首歌曲</string>
     <string name="wrapped_artist_play_count">%1$d 次</string>
     <string name="wrapped_story_title">这段时间的关键词</string>
     <string name="wrapped_story_artist_label">陪伴最多的艺人</string>

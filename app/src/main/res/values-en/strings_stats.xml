@@ -54,6 +54,11 @@
     <string name="wrapped_top_artists">Top Artists</string>
     <string name="wrapped_share">Share listening recap</string>
     <string name="wrapped_share_text">Here is my listening recap</string>
+    <string name="wrapped_share_failed">Unable to create the share image. Try again.</string>
+    <string name="wrapped_share_card_title">%1$s Listening Recap</string>
+    <string name="wrapped_share_plays_unit">plays</string>
+    <string name="wrapped_share_listen_label">listened</string>
+    <string name="wrapped_share_tracks_unit">tracks</string>
     <string name="wrapped_artist_play_count">%1$d plays</string>
     <string name="wrapped_story_title">Your listening highlights</string>
     <string name="wrapped_story_artist_label">Most played artist</string>

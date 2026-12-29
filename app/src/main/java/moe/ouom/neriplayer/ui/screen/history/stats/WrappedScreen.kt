@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,8 +53,10 @@ import moe.ouom.neriplayer.data.local.media.displayCoverUrl
 import moe.ouom.neriplayer.data.model.stats.PlaybackStatsPeriod
 import moe.ouom.neriplayer.data.model.stats.TrackStat
 import moe.ouom.neriplayer.data.stats.toPlaybackStatsSongItem
+import moe.ouom.neriplayer.ui.feedback.AppFeedback
 import moe.ouom.neriplayer.ui.feedback.startActivityOrShowUnavailable
 import moe.ouom.neriplayer.ui.haptic.HapticIconButton
+import moe.ouom.neriplayer.ui.share.buildImageShareIntent
 import moe.ouom.neriplayer.ui.theme.neriRoundedShape
 import moe.ouom.neriplayer.util.media.offlineCachedImageRequest
 import moe.ouom.neriplayer.R as AppR
@@ -73,7 +74,6 @@ internal fun WrappedScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var selectedPeriod by remember { mutableStateOf(PlaybackStatsPeriod.YEAR) }
     var sharing by remember { mutableStateOf(false) }
@@ -105,18 +105,10 @@ internal fun WrappedScreen(
                                     shareWrappedSummary(context, state, selectedPeriod)
                                 }
                                 sharing = false
-                                result.exceptionOrNull()?.let {
-                                    context.startActivityOrShowUnavailable(
-                                        android.content.Intent.createChooser(
-                                            android.content.Intent(Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(
-                                                    Intent.EXTRA_TEXT,
-                                                    resources.getString(AppR.string.wrapped_share_text)
-                                                )
-                                            },
-                                            null
-                                        )
+                                if (result.isFailure) {
+                                    AppFeedback.show(
+                                        context,
+                                        context.getString(AppR.string.wrapped_share_failed)
                                     )
                                 }
                             }
@@ -420,16 +412,12 @@ private suspend fun shareWrappedSummary(
         "${context.packageName}.fileprovider",
         file
     )
-    val sendIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(
-            Intent.EXTRA_TEXT,
-            context.getString(AppR.string.wrapped_share_text)
-        )
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        clipData = android.content.ClipData.newUri(context.contentResolver, file.name, uri)
-    }
+    val sendIntent = buildImageShareIntent(
+        context = context,
+        uri = uri,
+        fileName = file.name,
+        title = context.getString(AppR.string.wrapped_title)
+    )
     context.startActivityOrShowUnavailable(Intent.createChooser(sendIntent, null))
 }
 
