@@ -16,6 +16,9 @@ import moe.ouom.neriplayer.data.stats.PlaybackStatsQuery
 import moe.ouom.neriplayer.data.stats.PlaybackStatsPage
 import moe.ouom.neriplayer.data.stats.PlaybackStatsSummary
 import moe.ouom.neriplayer.data.stats.PlaybackStatsCursor
+import moe.ouom.neriplayer.data.stats.buildPlaybackStatsInsights
+import moe.ouom.neriplayer.data.stats.resolvePlaybackStatsInsightWindows
+import moe.ouom.neriplayer.data.model.stats.PlaybackStatsInsights
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
@@ -572,6 +575,17 @@ internal class PlaybackStatsRoomStore(
             val sql = PlaybackStatsSqlQuery(query, database.playbackStatsDao().hasBuckets())
             val rows = database.playbackStatsDao().queryStats(sql.page(after, limit + 1, before)).map(PlaybackStatEntity::toDomain)
             if (before) sql.pageBefore(rows, after, limit) else sql.pageAfter(rows, after, limit)
+        }
+    }
+
+    suspend fun readInsights(query: PlaybackStatsQuery): PlaybackStatsInsights {
+        if (!database.playbackStatsDao().hasBuckets()) return PlaybackStatsInsights()
+        val windows = resolvePlaybackStatsInsightWindows(query.period, query.nowMillis)
+        return database.withTransaction {
+            val trendRows = database.playbackStatsDao().dailySums(windows.trendStart, windows.trendEnd)
+            val previousRows = database.playbackStatsDao().dailySums(windows.previousStart, windows.previousEnd)
+            val artistRows = database.playbackStatsDao().artistSums(windows.currentStart, windows.currentEnd)
+            buildPlaybackStatsInsights(trendRows, previousRows, artistRows, windows, query.period, query.nowMillis)
         }
     }
 

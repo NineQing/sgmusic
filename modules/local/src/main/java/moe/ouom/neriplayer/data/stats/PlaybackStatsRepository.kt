@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.stream.JsonWriter
+import moe.ouom.neriplayer.data.model.stats.PlaybackStatsInsights
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -410,6 +411,11 @@ class PlaybackStatsRepository internal constructor(
     suspend fun readPage(query: PlaybackStatsQuery, after: PlaybackStatsCursor? = null, pageSize: Int = 100, before: Boolean = false): PlaybackStatsPage = withContext(Dispatchers.IO) {
         if (!awaitInitialized()) throw IOException("Playback statistics unavailable", initialLoadFailure)
         roomStore.readPage(query, after, pageSize, before)
+    }
+
+    suspend fun readInsights(query: PlaybackStatsQuery): PlaybackStatsInsights = withContext(Dispatchers.IO) {
+        if (!awaitInitialized()) throw IOException("Playback statistics unavailable", initialLoadFailure)
+        roomStore.readInsights(query)
     }
 
     fun clearAll() {

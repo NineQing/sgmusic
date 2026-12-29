@@ -7,6 +7,7 @@ import moe.ouom.neriplayer.data.settings.appearance.EnhancedAdvancedBlurPreferen
 import moe.ouom.neriplayer.data.settings.appearance.ThemeDefaults
 import moe.ouom.neriplayer.data.settings.appearance.UiDensityScalePreference
 import moe.ouom.neriplayer.data.model.settings.appearance.UiStyle
+import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingBackdropStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingProgressStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.SettingsTransitionStyle
@@ -750,6 +751,21 @@ object AutoSettingsSchema {
             titleRes = CoreCommonR.string.settings_nowplaying_style,
             descriptionRes = CoreCommonR.string.settings_nowplaying_style_desc,
             icon = AutoSettingIcon.Layers
+        )
+
+        @AutoSetting(
+            key = "nowplaying_backdrop_style",
+            type = SettingValueType.String,
+            defaultString = NowPlayingBackdropStyle.DEFAULT_STORAGE_VALUE,
+            constantName = "NOW_PLAYING_BACKDROP_STYLE",
+            order = 49,
+            ui = SettingUiType.Custom,
+            access = SettingAccessMode.KeyOnly
+        )
+        val nowPlayingBackdropStyle = autoSetting(
+            titleRes = CoreCommonR.string.settings_nowplaying_backdrop_style,
+            descriptionRes = CoreCommonR.string.settings_nowplaying_backdrop_style_desc,
+            icon = AutoSettingIcon.Wallpaper
         )
 
         @AutoSetting(

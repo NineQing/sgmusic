@@ -14,20 +14,20 @@ import androidx.compose.ui.graphics.ImageBitmap
 import moe.ouom.neriplayer.ui.theme.LocalNeriTargetColorScheme
 
 /**
- * 当前封面的平均色，供播放页样式壳生成渐变背景。
+ * 当前封面位图，供播放页样式壳按需生成柔和渐变或沉浸取色背景。
  */
-internal val LocalNowPlayingCoverPaletteColor = staticCompositionLocalOf { null as Int? }
+internal val LocalNowPlayingCoverBitmap = staticCompositionLocalOf { null as ImageBitmap? }
 
 /**
- * 用封面平均色包裹内容。
+ * 向播放页样式壳提供当前封面位图。
  */
 @Composable
 internal fun ProvideNowPlayingCoverPaletteColor(
-    coverAverageColor: Int?,
+    coverBitmap: ImageBitmap?,
     content: @Composable () -> Unit
 ) {
     CompositionLocalProvider(
-        LocalNowPlayingCoverPaletteColor provides coverAverageColor,
+        LocalNowPlayingCoverBitmap provides coverBitmap,
         content = content
     )
 }

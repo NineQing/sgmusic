@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.Dock
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -28,6 +29,7 @@ import kotlinx.coroutines.launch
 import moe.ouom.neriplayer.common.R as CoreCommonR
 import moe.ouom.neriplayer.core.di.AppContainer
 import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingActionBarStyle
+import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingBackdropStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingButtonStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingProgressStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.SettingsTransitionStyle
@@ -42,6 +44,7 @@ import moe.ouom.neriplayer.ui.screen.tab.settings.miuix.MiuixSettingsTextButton
  */
 private enum class NowPlayingStyleDialogTarget {
     TEMPLATE,
+    BACKDROP,
     PROGRESS,
     CONTROL,
     ACTION_BAR
@@ -64,6 +67,9 @@ internal fun SettingsNowPlayingStyleRows(modifier: Modifier = Modifier) {
     val template by repo.nowPlayingStyleFlow.collectAsStateWithLifecycle(
         initialValue = NowPlayingStyle.Classic
     )
+    val backdrop by repo.nowPlayingBackdropStyleFlow.collectAsStateWithLifecycle(
+        initialValue = NowPlayingBackdropStyle.SOFT_GRADIENT
+    )
     val progress by repo.nowPlayingProgressStyleFlow.collectAsStateWithLifecycle(
         initialValue = NowPlayingProgressStyle.WAVE
     )
@@ -81,6 +87,13 @@ internal fun SettingsNowPlayingStyleRows(modifier: Modifier = Modifier) {
             description = stringResource(CoreCommonR.string.settings_nowplaying_style_desc),
             value = stringResource(nowPlayingTemplateLabelRes(template)),
             onClick = { dialogTarget = NowPlayingStyleDialogTarget.TEMPLATE }
+        )
+        NowPlayingStyleSettingRow(
+            icon = Icons.Outlined.Wallpaper,
+            title = stringResource(CoreCommonR.string.settings_nowplaying_backdrop_style),
+            description = stringResource(CoreCommonR.string.settings_nowplaying_backdrop_style_desc),
+            value = stringResource(nowPlayingBackdropStyleLabelRes(backdrop)),
+            onClick = { dialogTarget = NowPlayingStyleDialogTarget.BACKDROP }
         )
         NowPlayingStyleSettingRow(
             icon = Icons.Outlined.Tune,
@@ -117,6 +130,22 @@ internal fun SettingsNowPlayingStyleRows(modifier: Modifier = Modifier) {
             onSelect = { index ->
                 NowPlayingStyle.entries.getOrNull(index)?.let {
                     scope.launch { repo.setNowPlayingStyle(it) }
+                }
+                dialogTarget = null
+            }
+        )
+
+        NowPlayingStyleDialogTarget.BACKDROP -> NowPlayingStyleDialog(
+            title = stringResource(CoreCommonR.string.settings_nowplaying_backdrop_style),
+            onDismiss = { dialogTarget = null },
+            options = NowPlayingBackdropStyle.entries.map {
+                stringResource(nowPlayingBackdropStyleLabelRes(it)) to
+                    stringResource(nowPlayingBackdropStyleDescriptionRes(it))
+            },
+            selectedIndex = backdrop.ordinal,
+            onSelect = { index ->
+                NowPlayingBackdropStyle.entries.getOrNull(index)?.let {
+                    scope.launch { repo.setNowPlayingBackdropStyle(it) }
                 }
                 dialogTarget = null
             }
@@ -257,6 +286,16 @@ internal fun nowPlayingTemplateDescriptionRes(style: NowPlayingStyle): Int = whe
     NowPlayingStyle.Classic -> CoreCommonR.string.nowplaying_style_classic_desc
     NowPlayingStyle.Expressive -> CoreCommonR.string.nowplaying_style_expressive_desc
     NowPlayingStyle.AppleMusic -> CoreCommonR.string.nowplaying_style_apple_music_desc
+}
+
+internal fun nowPlayingBackdropStyleLabelRes(style: NowPlayingBackdropStyle): Int = when (style) {
+    NowPlayingBackdropStyle.SOFT_GRADIENT -> CoreCommonR.string.nowplaying_backdrop_style_soft_gradient
+    NowPlayingBackdropStyle.IMMERSIVE_BLEED -> CoreCommonR.string.nowplaying_backdrop_style_immersive_bleed
+}
+
+internal fun nowPlayingBackdropStyleDescriptionRes(style: NowPlayingBackdropStyle): Int = when (style) {
+    NowPlayingBackdropStyle.SOFT_GRADIENT -> CoreCommonR.string.nowplaying_backdrop_style_soft_gradient_desc
+    NowPlayingBackdropStyle.IMMERSIVE_BLEED -> CoreCommonR.string.nowplaying_backdrop_style_immersive_bleed_desc
 }
 
 internal fun nowPlayingProgressStyleLabelRes(style: NowPlayingProgressStyle): Int = when (style) {

@@ -22,6 +22,12 @@
     <string name="nowplaying_style_expressive_desc">Accent gradient backdrop, linear progress and filled icons with stronger contrast</string>
     <string name="nowplaying_style_apple_music">Apple Music</string>
     <string name="nowplaying_style_apple_music_desc">Dark gradient backdrop with capsule progress and filled icons, lyrics and artwork in focus</string>
+    <string name="settings_nowplaying_backdrop_style">Backdrop style</string>
+    <string name="settings_nowplaying_backdrop_style_desc">Choose how cover colors tint the Now Playing backdrop</string>
+    <string name="nowplaying_backdrop_style_soft_gradient">Soft gradient</string>
+    <string name="nowplaying_backdrop_style_soft_gradient_desc">A light gradient tinted by the average cover color, gentle on resources</string>
+    <string name="nowplaying_backdrop_style_immersive_bleed">Immersive color bleed</string>
+    <string name="nowplaying_backdrop_style_immersive_bleed_desc">Pre-blurred artwork with top and bottom edge colors extended into the control area</string>
     <string name="nowplaying_immersive_mode_on">Immersive mode on</string>
     <string name="nowplaying_immersive_mode_off">Immersive mode off</string>
     <string name="settings_page_language">Language &amp; region</string>

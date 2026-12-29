@@ -17,6 +17,22 @@ data class PlaybackStatsSummaryRow(
     val totalListenMs: Long
 )
 
+/** 按天聚合的聆听时长（高低 32 位拆分，避免大数值溢出）。 */
+data class PlaybackStatsDailySumRow(
+    val dayStartAt: Long,
+    val hi: Long,
+    val lo: Long,
+    val playCount: Long
+)
+
+/** 按艺人聚合的聆听时长。 */
+data class PlaybackStatsArtistSumRow(
+    val artist: String,
+    val hi: Long,
+    val lo: Long,
+    val playCount: Long
+)
+
 @Dao
 interface PlaybackStatsDao {
     @Query(
@@ -165,4 +181,24 @@ interface PlaybackStatsDao {
 
     @RawQuery
     suspend fun querySummary(query: SupportSQLiteQuery): PlaybackStatsSummaryRow
+
+    @Query(
+        "SELECT day_start_at AS dayStartAt, " +
+            "SUM(MAX(total_listen_ms, 0) >> 32) AS hi, " +
+            "SUM(MAX(total_listen_ms, 0) & 4294967295) AS lo, " +
+            "SUM(play_count) AS playCount " +
+            "FROM playback_stat_bucket WHERE day_start_at >= :start AND day_start_at < :end " +
+            "GROUP BY day_start_at ORDER BY day_start_at ASC"
+    )
+    suspend fun dailySums(start: Long, end: Long): List<PlaybackStatsDailySumRow>
+
+    @Query(
+        "SELECT COALESCE(NULLIF(artist, ''), '未知艺人') AS artist, " +
+            "SUM(MAX(total_listen_ms, 0) >> 32) AS hi, " +
+            "SUM(MAX(total_listen_ms, 0) & 4294967295) AS lo, " +
+            "SUM(play_count) AS playCount " +
+            "FROM playback_stat_bucket WHERE day_start_at >= :start AND day_start_at < :end " +
+            "GROUP BY artist ORDER BY hi DESC, lo DESC LIMIT 8"
+    )
+    suspend fun artistSums(start: Long, end: Long): List<PlaybackStatsArtistSumRow>
 }

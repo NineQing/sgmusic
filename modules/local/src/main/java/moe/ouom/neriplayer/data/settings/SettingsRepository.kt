@@ -25,6 +25,7 @@ package moe.ouom.neriplayer.data.settings
 
 import kotlinx.coroutines.flow.onEach
 import moe.ouom.neriplayer.data.model.settings.appearance.UiStyle
+import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingBackdropStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.NowPlayingProgressStyle
 import moe.ouom.neriplayer.data.model.settings.appearance.SettingsTransitionStyle
@@ -172,6 +173,9 @@ class SettingsRepository(private val context: Context) {
 
     val nowPlayingStyleFlow: Flow<NowPlayingStyle> =
         dataStoreSettingFlow { NowPlayingStyle.fromStorage(it[SettingsKeys.NOW_PLAYING_STYLE]) }
+
+    val nowPlayingBackdropStyleFlow: Flow<NowPlayingBackdropStyle> =
+        dataStoreSettingFlow { NowPlayingBackdropStyle.fromStorage(it[SettingsKeys.NOW_PLAYING_BACKDROP_STYLE]) }
 
     val nowPlayingProgressStyleFlow: Flow<NowPlayingProgressStyle> =
         dataStoreSettingFlow { NowPlayingProgressStyle.fromStorage(it[SettingsKeys.NOW_PLAYING_PROGRESS_STYLE]) }
@@ -820,6 +824,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setNowPlayingStyle(value: NowPlayingStyle) {
         context.dataStore.edit { it[SettingsKeys.NOW_PLAYING_STYLE] = value.storageValue }
+    }
+
+    suspend fun setNowPlayingBackdropStyle(value: NowPlayingBackdropStyle) {
+        context.dataStore.edit { it[SettingsKeys.NOW_PLAYING_BACKDROP_STYLE] = value.storageValue }
     }
 
     suspend fun setNowPlayingProgressStyle(value: NowPlayingProgressStyle) {

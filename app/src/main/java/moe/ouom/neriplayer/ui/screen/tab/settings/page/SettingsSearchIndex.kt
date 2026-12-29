@@ -1027,6 +1027,7 @@ private val SettingSearchAliases = mapOf(
     "liquid_glass_enabled" to listOf("liquid glass", "glass", "refraction", "yetai boli", "液态玻璃"),
     "predictive_back_preview_enabled" to listOf("predictive back", "back gesture", "preview", "yuce fanhui", "预测性返回"),
     "nowplaying_immersive_mode" to listOf("immersive", "fullscreen", "status bar", "chenjin", "沉浸"),
+    "nowplaying_backdrop_style" to listOf("backdrop", "blur", "color bleed", "beijing", "背景", "沉浸取色", "chenjin"),
     "nowplaying_song_title_marquee_enabled" to listOf(
         "marquee",
         "scrolling title",

@@ -962,9 +962,7 @@ fun NowPlayingScreen(
             SharedTransitionLayout {
                 Box(modifier = Modifier.fillMaxSize()) {
                     ProvideNowPlayingCoverPaletteColor(
-                        coverAverageColor = coverOwner.displayedFrame
-                            ?.decodedBitmap
-                            ?.let { bitmap -> bitmap.toArgbPaletteColor() }
+                        coverBitmap = coverOwner.displayedFrame?.decodedBitmap
                     ) {
                     NowPlayingStyleShell(
                         style = nowPlayingStyle,

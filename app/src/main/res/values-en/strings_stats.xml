@@ -29,6 +29,21 @@
     <string name="stats_song_total_listen">Total listened</string>
     <string name="stats_song_play_count_label">Play count</string>
 
+    <!-- Listening Insights -->
+    <string name="stats_insights_trend">Listening trend</string>
+    <string name="stats_insights_trend_average">Daily avg</string>
+    <string name="stats_insights_trend_peak">Peak</string>
+    <string name="stats_insights_streak">Listening streak</string>
+    <string name="stats_insights_streak_current">Current</string>
+    <string name="stats_insights_streak_longest">Longest</string>
+    <string name="stats_insights_days">days</string>
+    <string name="stats_insights_comparison">Period change</string>
+    <string name="stats_insights_comparison_time">Listening time</string>
+    <string name="stats_insights_comparison_plays">Plays</string>
+    <string name="stats_insights_no_comparison">No previous period data</string>
+    <string name="stats_insights_taste">Artist taste</string>
+    <string name="stats_insights_unknown_artist">Unknown artist</string>
+
     <!-- Wrapped -->
     <string name="wrapped_title">Listening Recap</string>
     <string name="wrapped_summary_headline">Here is what you listened to</string>

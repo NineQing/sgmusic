@@ -29,6 +29,21 @@
     <string name="stats_song_total_listen">累计收听</string>
     <string name="stats_song_play_count_label">播放次数</string>
 
+    <!-- Listening Insights -->
+    <string name="stats_insights_trend">听歌趋势</string>
+    <string name="stats_insights_trend_average">日均</string>
+    <string name="stats_insights_trend_peak">峰值</string>
+    <string name="stats_insights_streak">连续听歌</string>
+    <string name="stats_insights_streak_current">当前连续</string>
+    <string name="stats_insights_streak_longest">最长连续</string>
+    <string name="stats_insights_days">天</string>
+    <string name="stats_insights_comparison">周期环比</string>
+    <string name="stats_insights_comparison_time">收听时长</string>
+    <string name="stats_insights_comparison_plays">播放次数</string>
+    <string name="stats_insights_no_comparison">暂无上期数据</string>
+    <string name="stats_insights_taste">口味分布</string>
+    <string name="stats_insights_unknown_artist">未知艺人</string>
+
     <!-- Wrapped -->
     <string name="wrapped_title">听歌总结</string>
     <string name="wrapped_summary_headline">这段时间你听了这些</string>

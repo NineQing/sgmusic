@@ -112,6 +112,9 @@ internal fun PlaybackStatsContent(
                             state.summary.trackCount, compact = true, stackMetrics = true,
                             modifier = Modifier.testTag("statsOverview")
                         )
+                        if (displayedRequest.offset == 0 && state.page.tracks.isNotEmpty()) {
+                            PlaybackStatsInsightCards(state.insights, state.summary, selectedPeriod)
+                        }
                         if (displayedRequest.offset == 0 && state.page.tracks.size >= 2) {
                             StatsChartCard(state, displayedSortMode)
                         }
@@ -175,6 +178,12 @@ internal fun PlaybackStatsContent(
                             modifier = Modifier.testTag("statsOverview")
                         )
                         Spacer(Modifier.height(16.dp))
+                    }
+                    if (displayedRequest.offset == 0) {
+                        item {
+                            PlaybackStatsInsightCards(state.insights, state.summary, selectedPeriod)
+                            Spacer(Modifier.height(16.dp))
+                        }
                     }
                     if (displayedRequest.offset == 0 && state.page.tracks.size >= 2) {
                         item {

@@ -22,6 +22,12 @@
     <string name="nowplaying_style_expressive_desc">强调色渐变铺底，线性进度条与实心图标，对比更强</string>
     <string name="nowplaying_style_apple_music">Apple Music</string>
     <string name="nowplaying_style_apple_music_desc">深色渐变底，胶囊进度条与实心图标，歌词与封面成为焦点</string>
+    <string name="settings_nowplaying_backdrop_style">背景风格</string>
+    <string name="settings_nowplaying_backdrop_style_desc">切换播放页背景的封面取色方式</string>
+    <string name="nowplaying_backdrop_style_soft_gradient">柔和渐变</string>
+    <string name="nowplaying_backdrop_style_soft_gradient_desc">按封面平均色铺一层柔和渐变，轻盈省电</string>
+    <string name="nowplaying_backdrop_style_immersive_bleed">沉浸取色</string>
+    <string name="nowplaying_backdrop_style_immersive_bleed_desc">预模糊封面并延伸上下边缘色彩，让背景自然融入控制区</string>
     <string name="nowplaying_immersive_mode_on">已进入沉浸模式</string>
     <string name="nowplaying_immersive_mode_off">已退出沉浸模式</string>
     <string name="settings_page_language">语言与地区</string>

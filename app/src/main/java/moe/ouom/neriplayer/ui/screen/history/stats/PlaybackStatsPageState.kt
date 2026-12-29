@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import moe.ouom.neriplayer.core.di.AppContainer
+import moe.ouom.neriplayer.data.model.stats.PlaybackStatsInsights
 import moe.ouom.neriplayer.data.stats.PlaybackStatsCursor
 import moe.ouom.neriplayer.data.stats.PlaybackStatsPage
 import moe.ouom.neriplayer.data.stats.PlaybackStatsQuery
@@ -31,7 +32,8 @@ internal data class StatsPageState(
     val loading: Boolean = true,
     val failed: Boolean = false,
     val loadedQuery: PlaybackStatsQuery? = null,
-    val loadedRequest: StatsPageRequest? = null
+    val loadedRequest: StatsPageRequest? = null,
+    val insights: PlaybackStatsInsights = PlaybackStatsInsights()
 )
 
 @Composable
@@ -63,7 +65,8 @@ private fun loadStatsPages(
                     request.value = StatsPageRequest()
                     value.copy(loading = true, failed = false)
                 } else {
-                    StatsPageState(summary, page, loading = false, loadedQuery = query, loadedRequest = current)
+                    val insights = runCatching { repository.readInsights(query) }.getOrDefault(PlaybackStatsInsights())
+                    StatsPageState(summary, page, loading = false, loadedQuery = query, loadedRequest = current, insights = insights)
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
