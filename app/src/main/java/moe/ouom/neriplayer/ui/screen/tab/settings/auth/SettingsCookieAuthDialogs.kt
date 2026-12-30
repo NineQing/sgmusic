@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import moe.ouom.neriplayer.common.R as CoreCommonR
 import moe.ouom.neriplayer.activity.auth.BiliQrLoginActivity
 import moe.ouom.neriplayer.activity.auth.GenericWebLoginActivity
+import moe.ouom.neriplayer.activity.auth.KuwoNativeLoginActivity
 import moe.ouom.neriplayer.activity.auth.PlatformQrLoginActivity
 import moe.ouom.neriplayer.activity.auth.YouTubeWebLoginActivity
 import moe.ouom.neriplayer.core.di.AppContainer
@@ -507,6 +508,19 @@ internal fun SettingsGenericAccountAuthDialogs(
         }
     }
 
+    // 酷我：原生账号密码登录（走酷我官方登录接口），网页登录仍作为兜底
+    val kuwoNativeLauncher = rememberLauncherForActivityResult(
+        contract = KuwoNativeLoginActivity.contract
+    ) { success ->
+        val platform = pendingPlatform
+        pendingPlatform = null
+        if (success && platform != null) {
+            onLoginSucceeded(platform)
+        } else {
+            sheetInlineMsg = composeResources.getString(CoreCommonR.string.settings_cookie_cancelled)
+        }
+    }
+
     val sheetPlatform = dialogs.genericSheetPlatform
     if (dialogs.showGenericSheet && sheetPlatform != null) {
         val isQishui = sheetPlatform == SettingsAccountPlatform.Qishui
@@ -565,6 +579,19 @@ internal fun SettingsGenericAccountAuthDialogs(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text("扫码登录（推荐）")
+                        }
+                    }
+                    // 酷我：原生账号密码登录，网页登录保留为兜底
+                    if (sheetPlatform == SettingsAccountPlatform.Kuwo) {
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                sheetInlineMsg = null
+                                pendingPlatform = sheetPlatform
+                                kuwoNativeLauncher.launch(Unit)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("账号密码登录（推荐）")
                         }
                     }
                 }

@@ -178,6 +178,11 @@
             android:theme="@style/Theme.Material3.DayNight.NoActionBar"
             />
         <activity
+            android:name=".activity.auth.KuwoNativeLoginActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+            />
+        <activity
             android:name=".activity.auth.PlatformQrLoginActivity"
             android:exported="false"
             android:theme="@style/Theme.Material3.DayNight.NoActionBar"

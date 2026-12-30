@@ -99,6 +99,19 @@ class GenericWebLoginActivity : ComponentActivity() {
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 
+        /**
+         * 弹窗白名单：只放行登录相关域名，站点首页的活动推广弹窗一律丢弃。
+         * QQ / 微信 / 微博的第三方登录弹窗都落在这些域名下。
+         */
+        private val POPUP_ALLOWED_HOST_SUFFIXES = listOf(
+            "qq.com", "gtimg.cn", "qlogo.cn",
+            "weibo.com", "weibo.cn", "sinaimg.cn",
+            "kuwo.cn", "kugou.com"
+        )
+
+        /** 酷我站内只放行第三方登录回调与回跳页，避免站内活动页借弹窗弹出。 */
+        private val POPUP_ALLOWED_KUWO_PATHS = listOf("/US/platform/", "/callback")
+
         /** 注册 launcher 用的契约：传平台，返回是否登录成功。 */
         val contract = object : ActivityResultContract<Platform, Boolean>() {
             override fun createIntent(context: Context, input: Platform): Intent =
@@ -111,6 +124,10 @@ class GenericWebLoginActivity : ComponentActivity() {
 
     private var platform = Platform.QQ
     private var submitted = false
+
+    /** window.open 弹出的登录窗口；同一时刻只允许一个。 */
+    private var popupDialog: android.app.Dialog? = null
+    private var popupWebView: WebView? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -178,7 +195,12 @@ class GenericWebLoginActivity : ComponentActivity() {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webChromeClient = object : android.webkit.WebChromeClient() {
-                // 站点登录按钮常用 window.open 弹窗，把新窗口转回当前 WebView 加载
+                // 站点登录按钮用 window.open 开独立弹窗（酷我登录就是这种），
+                // 新窗口必须交给一颗新的 WebView：把父 WebView 自己塞回去时，
+                // Android 16 的 Chromium 会直接抛
+                // IllegalArgumentException("Parent WebView cannot host its own popup window")
+                // 并在主线程未捕获，应用闪退。
+                // 弹窗内容再按白名单过滤：非登录域名直接丢弃。
                 override fun onCreateWindow(
                     view: WebView,
                     isDialog: Boolean,
@@ -186,7 +208,8 @@ class GenericWebLoginActivity : ComponentActivity() {
                     resultMsg: android.os.Message
                 ): Boolean {
                     val transport = resultMsg.obj as? android.webkit.WebView.WebViewTransport ?: return false
-                    transport.setWebView(view)
+                    val popup = openPopupWebView() ?: return false
+                    transport.webView = popup
                     resultMsg.sendToTarget()
                     return true
                 }
@@ -261,6 +284,135 @@ class GenericWebLoginActivity : ComponentActivity() {
         Platform.QQ -> AppContainer.qqCookieRepo
         Platform.KUGOU -> AppContainer.kugouCookieRepo
         Platform.KUWO -> AppContainer.kuwoCookieRepo
+    }
+
+    /**
+     * 为 window.open 开一颗新的 WebView，并用全屏对话框承载。
+     *
+     * 弹窗和主窗口共用进程级 CookieManager：弹窗里完成的登录会直接种到目标域，
+     * 关掉弹窗后点「完成登录」即可收集。
+     */
+    private fun openPopupWebView(): WebView? {
+        if (isFinishing || isDestroyed) return null
+        dismissPopupWebView()
+        val popup = WebView(this).apply {
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                allowFileAccess = false
+                allowContentAccess = false
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                userAgentString = DESKTOP_USER_AGENT
+                // 弹窗里不再开新窗口：嵌套的 window.open 直接在弹窗内跳转
+                setSupportMultipleWindows(false)
+                javaScriptCanOpenWindowsAutomatically = false
+            }
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            webChromeClient = object : android.webkit.WebChromeClient() {
+                override fun onCloseWindow(window: WebView) {
+                    dismissPopupWebView()
+                }
+            }
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    if (request.url.scheme !in setOf("http", "https")) return true
+                    if (!isAllowedPopupUrl(request.url.toString())) {
+                        NPLogger.d(
+                            "NERI-WebLogin",
+                            "${platform.name} popup blocked: ${request.url.host}${request.url.path}"
+                        )
+                        dismissPopupWebView()
+                        return true
+                    }
+                    showPopupDialogIfNeeded()
+                    return false
+                }
+
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    if (!isAllowedPopupUrl(url)) {
+                        NPLogger.d(
+                            "NERI-WebLogin",
+                            "${platform.name} popup blocked on start: ${android.net.Uri.parse(url).host}"
+                        )
+                        dismissPopupWebView()
+                        return
+                    }
+                    showPopupDialogIfNeeded()
+                    super.onPageStarted(view, url, favicon)
+                }
+            }
+        }
+        val dialog = android.app.Dialog(
+            this,
+            android.R.style.Theme_DeviceDefault_Light_NoActionBar_Fullscreen
+        )
+        dialog.setContentView(
+            popup,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setOnDismissListener { destroyPopupWebView() }
+        popupDialog = dialog
+        popupWebView = popup
+        return popup
+    }
+
+    /**
+     * 弹窗白名单：只放行登录相关域名（酷我站内只放行第三方登录回调路径）。
+     * 命中白名单后才真正显示对话框，被拦截的推广弹窗不会闪一下。
+     */
+    private fun isAllowedPopupUrl(url: String): Boolean {
+        val uri = runCatching { android.net.Uri.parse(url) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase()
+        // window.open() 后用 document.write 写内容的弹窗没有主机名，先放行
+        if (scheme == "about") return true
+        if (scheme != "http" && scheme != "https") return false
+        val host = uri.host?.lowercase() ?: return false
+        if (POPUP_ALLOWED_HOST_SUFFIXES.none { host == it || host.endsWith(".$it") }) return false
+        if (host == "kuwo.cn" || host.endsWith(".kuwo.cn")) {
+            val path = uri.path.orEmpty()
+            return POPUP_ALLOWED_KUWO_PATHS.any { path.startsWith(it, ignoreCase = true) }
+        }
+        return true
+    }
+
+    private fun showPopupDialogIfNeeded() {
+        val dialog = popupDialog ?: return
+        if (!dialog.isShowing && !isFinishing && !isDestroyed) {
+            runCatching { dialog.show() }
+        }
+    }
+
+    private fun dismissPopupWebView() {
+        val dialog = popupDialog
+        popupDialog = null
+        if (dialog != null && dialog.isShowing) {
+            dialog.dismiss()
+        } else {
+            destroyPopupWebView()
+        }
+    }
+
+    private fun destroyPopupWebView() {
+        popupWebView?.let { popup ->
+            runCatching {
+                popup.stopLoading()
+                popup.webChromeClient = null
+                popup.destroy()
+            }
+        }
+        popupWebView = null
+        popupDialog = null
+    }
+
+    override fun onDestroy() {
+        dismissPopupWebView()
+        super.onDestroy()
     }
 
 }

@@ -427,6 +427,11 @@ fun StartupOnboardingScreen(
         moe.ouom.neriplayer.activity.auth.GenericWebLoginActivity.contract
     ) { }
 
+    // 酷我走原生账号密码登录页，页内保留网页登录兜底
+    val kuwoNativeLoginLauncher = rememberLauncherForActivityResult(
+        moe.ouom.neriplayer.activity.auth.KuwoNativeLoginActivity.contract
+    ) { }
+
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -820,9 +825,7 @@ fun StartupOnboardingScreen(
                                 )
                             }
                             SettingsAccountPlatform.Kuwo -> {
-                                genericLoginLauncher.launch(
-                                    moe.ouom.neriplayer.activity.auth.GenericWebLoginActivity.Platform.KUWO
-                                )
+                                kuwoNativeLoginLauncher.launch(Unit)
                             }
                             SettingsAccountPlatform.Qishui -> Unit
                         }
@@ -844,9 +847,7 @@ fun StartupOnboardingScreen(
                                 )
                             }
                             SettingsAccountPlatform.Kuwo -> {
-                                genericLoginLauncher.launch(
-                                    moe.ouom.neriplayer.activity.auth.GenericWebLoginActivity.Platform.KUWO
-                                )
+                                kuwoNativeLoginLauncher.launch(Unit)
                             }
                             SettingsAccountPlatform.Qishui -> Unit
                         }
