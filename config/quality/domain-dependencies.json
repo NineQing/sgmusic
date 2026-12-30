@@ -548,6 +548,7 @@
       "java.io.IOException",
       "kotlin.*",
       "moe.ouom.neriplayer.data.model.sync.*",
+      "moe.ouom.neriplayer.data.sync.extra.SyncExtraMergeKt",
       "moe.ouom.neriplayer.data.sync.mapping.stats.SyncPlaybackStatMapping",
       "moe.ouom.neriplayer.data.sync.merge.song.SyncPlaylistSongMergePolicy",
       "moe.ouom.neriplayer.data.sync.merge.stats.SyncPlaylistUsageStatsMergePolicy",
